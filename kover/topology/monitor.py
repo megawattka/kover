@@ -232,7 +232,10 @@ class TopologyMonitor:
     def _finished(self, task: asyncio.Task[None]) -> None:
         self._tasks.discard(task)
         if not task.cancelled() and (error := task.exception()) is not None:
-            logger.error("Topology monitor failed", exc_info=error)
+            logger.error(
+                "Topology monitor failed",
+                exc_info=(type(error), error, error.__traceback__),
+            )
 
 
 class _ServerMonitor:

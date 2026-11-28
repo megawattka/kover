@@ -183,8 +183,15 @@ class GridFS:
 
         Raises:
             GridFSFileNotFound: If no file with the given ID is found.
+            ValueError: If ``chunk_size`` is not a positive integer.
 
         """
+        if chunk_size is not None and (
+            type(chunk_size) is not int or chunk_size <= 0
+        ):
+            msg = "chunk_size must be a positive integer"
+            raise ValueError(msg)
+
         file = await self._files.find_one({"_id": file_id}, cls=File)
         if file is None:
             msg = "No file with that id found"
