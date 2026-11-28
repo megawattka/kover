@@ -32,6 +32,7 @@ class ServerProbe:
 
         Raises:
             RuntimeError: If the factory did not complete the hello handshake.
+
         """
         loop = asyncio.get_running_loop()
         connection = await self._factory.create(address, deadline=deadline)

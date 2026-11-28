@@ -26,6 +26,7 @@ def prepare_command(
 
     Returns:
         The prepared command and metadata.
+
     """
     command = context.command.copy()
     command.pop("$readPreference", None)

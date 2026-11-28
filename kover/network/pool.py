@@ -28,27 +28,51 @@ class ConnectionPool(IServerPool):
     each checked-out connection has one exclusive owner.
     """
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         address: Address,
         connection_factory: ConnectionFactory,
         *,
         max_pool_size: int = 100,
         connection_timeout: float | None = 10.0,
+        min_pool_size: int = 0,
+        max_connecting: int = 2,
+        wait_queue_timeout: float | None = None,
+        max_idle_time: float | None = None,
     ) -> None:
         if max_pool_size < 1:
             msg = "max_pool_size must be positive"
             raise ValueError(msg)
 
+        if not 0 <= min_pool_size <= max_pool_size:
+            msg_0 = "min_pool_size must be between 0 and max_pool_size"
+            raise ValueError(msg_0)
+
+        if max_connecting < 1:
+            msg_1 = "max_connecting must be positive"
+            raise ValueError(msg_1)
+
+        if wait_queue_timeout is not None and wait_queue_timeout < 0:
+            msg_2 = "wait_queue_timeout must be nonnegative"
+            raise ValueError(msg_2)
+
+        if max_idle_time is not None and max_idle_time < 0:
+            msg_3 = "max_idle_time must be nonnegative"
+            raise ValueError(msg_3)
+
         self.address = address
         self._connection_factory = connection_factory
         self._max_pool_size = max_pool_size
         self._connection_timeout = connection_timeout
-        self._idle: deque[Connection] = deque()
+        self._idle: deque[tuple[Connection, float]] = deque()
         self._condition = asyncio.Condition()
         self._total = 0
         self._checked_out: set[Connection] = set()
         self._closed = False
+        self._min_pool_size = min_pool_size
+        self._wait_queue_timeout = wait_queue_timeout
+        self._max_idle_time = max_idle_time
+        self._connecting = asyncio.Semaphore(max_connecting)
 
     @property
     def closed(self) -> bool:
@@ -78,6 +102,7 @@ class ConnectionPool(IServerPool):
 
         Raises:
             PoolClosedError: if the pool closes before checkout completes.
+
         """
         connection = await self._take_idle_or_reserve(deadline)
         if connection is not None:
@@ -121,6 +146,7 @@ class ConnectionPool(IServerPool):
         Raises:
             PoolTimeoutError: if the pool is closed while waiting for capacity.
             PoolClosedError: if the pool is closed.
+
         """
         while True:
             async with self._condition:
@@ -149,8 +175,13 @@ class ConnectionPool(IServerPool):
     async def _take_usable_idle(self) -> Connection | None:
         """Return the first live idle connection and discard stale entries."""
         while self._idle:
-            connection = self._idle.popleft()
-            if connection.usable:
+            connection, idle_since = self._idle.popleft()
+            expired = (
+                self._max_idle_time is not None
+                and asyncio.get_running_loop().time() - idle_since
+                >= self._max_idle_time
+            )
+            if connection.usable and not expired:
                 return connection
 
             self._total -= 1
@@ -163,9 +194,19 @@ class ConnectionPool(IServerPool):
 
         Raises:
             PoolTimeoutError: if timeout occur.
+
         """
-        try:
-            async with asyncio.timeout_at(deadline):
+        try:  # ruff: ignore[too-many-statements-in-try-clause]
+            loop = asyncio.get_running_loop()
+            effective_deadline = deadline
+            if self._wait_queue_timeout is not None:
+                queue_deadline = loop.time() + self._wait_queue_timeout
+                effective_deadline = (
+                    queue_deadline
+                    if deadline is None
+                    else min(deadline, queue_deadline)
+                )
+            async with asyncio.timeout_at(effective_deadline):
                 await self._condition.wait()
         except TimeoutError as exc:
             msg = "connection checkout deadline expired"
@@ -181,6 +222,7 @@ class ConnectionPool(IServerPool):
 
         Raises:
             PoolTimeoutError: if timeout occur.
+
         """
         try:
             loop = asyncio.get_running_loop()
@@ -198,7 +240,8 @@ class ConnectionPool(IServerPool):
             ]
             timeout_deadline = min(limits) if limits else None
             async with asyncio.timeout_at(timeout_deadline):
-                return await self._connection_factory()
+                async with self._connecting:
+                    return await self._connection_factory()
         except TimeoutError as exc:
             msg = "connection creation exceeded checkout deadline"
             raise PoolTimeoutError(
@@ -215,6 +258,7 @@ class ConnectionPool(IServerPool):
 
         Raises:
             RuntimeError: If the connection is not checked out from this pool.
+
         """
         async with self._condition:
             if connection not in self._checked_out:
@@ -228,7 +272,8 @@ class ConnectionPool(IServerPool):
             if close_connection:
                 self._total -= 1
             else:
-                self._idle.append(connection)
+                idle = (connection, asyncio.get_running_loop().time())
+                self._idle.append(idle)
 
             self._condition.notify(1)
 
@@ -246,6 +291,7 @@ class ConnectionPool(IServerPool):
 
         Returns:
             The MongoDB command reply.
+
         """
         lease = await self.acquire(deadline=deadline)
         discard = False
@@ -266,7 +312,7 @@ class ConnectionPool(IServerPool):
                 return
 
             self._closed = True
-            idle = tuple(self._idle)
+            idle = tuple(connection for connection, _ in self._idle)
             self._idle.clear()
             self._total -= len(idle)
             self._condition.notify_all()
@@ -281,6 +327,7 @@ class ConnectionPool(IServerPool):
 
         Raises:
             PoolClosedError: if pool is closed.
+
         """
         if self._closed:
             msg = "connection pool is closed"

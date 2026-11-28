@@ -17,6 +17,7 @@ class ErrorMapper:
 
         Returns:
             Selected error.
+
         """
         write_errors = reply.get("writeErrors")
         if write_errors:
@@ -36,6 +37,7 @@ class ErrorMapper:
 
         Returns:
             Constructed exception.
+
         """
         code = error_reply.get("code")
         if code is None:
@@ -57,14 +59,14 @@ class ErrorMapper:
 
         Returns:
             Exception with attached metadata.
+
         """
         error.err_info = error_reply.get("errInfo")
         error.code_name = error_reply.get("codeName")
         error.details = details.copy()
-        error.error_labels = (
-            frozenset(details.get("errorLabels", []))
-            | frozenset(error_reply.get("errorLabels", []))
-        )
+        error.error_labels = frozenset(
+            details.get("errorLabels", []),
+        ) | frozenset(error_reply.get("errorLabels", []))
         return error
 
     async def get_exception(self, reply: dict[str, Any]) -> OperationFailure:
@@ -72,6 +74,7 @@ class ErrorMapper:
 
         Returns:
             An instance of OperationFailure or a subclass thereof.
+
         """
         error_reply = self._select_error(reply)
         error = await self._create_exception(error_reply)

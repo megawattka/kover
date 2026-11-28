@@ -122,6 +122,7 @@ class Cursor[T]:
 
         Returns:
             This cursor.
+
         """
         self._ensure_at_start()
         self._read_preference = preference
@@ -156,13 +157,13 @@ class Cursor[T]:
             self._get_more_batch_size = query["batchSize"]
             return query
 
-        uses_cursor_options = (
-            "cursor" in query
-            or any(
-                name in query
-                for name in (
-                    "aggregate", "listIndexes", "listCollections", "bulkWrite",
-                )
+        uses_cursor_options = "cursor" in query or any(
+            name in query
+            for name in (
+                "aggregate",
+                "listIndexes",
+                "listCollections",
+                "bulkWrite",
             )
         )
 
@@ -290,6 +291,7 @@ class Cursor[T]:
         Raises:
             RuntimeError: If the cursor has already started or closed, or if
                 the command returns a cursor instead of a direct response.
+
         """
         self._ensure_single_thread()
 
@@ -327,10 +329,12 @@ class Cursor[T]:
         if cursor_id is None or cursor_id == 0:
             return
 
-        await self._command({
-            "killCursors": self._server_collection,
-            "cursors": [cursor_id],
-        })
+        await self._command(
+            {
+                "killCursors": self._server_collection,
+                "cursors": [cursor_id],
+            },
+        )
 
     async def _close_after_error(
         self,
@@ -354,6 +358,7 @@ class Cursor[T]:
 
         Returns:
             A list containing all remaining documents.
+
         """
         return [document async for document in self]
 
@@ -365,6 +370,7 @@ class Cursor[T]:
 
         Returns:
             The first document in the cursor's remaining results.
+
         """
         self._ensure_single_thread()
         if self._first_cached:

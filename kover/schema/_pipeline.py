@@ -69,6 +69,7 @@ def _walk(node: Schema, path: str, transform: Transform) -> Schema:
 
     Returns:
         An independent schema with transformed schema children.
+
     """
     result: Schema = {}
     for key, value in node.items():
@@ -102,6 +103,7 @@ def resolve_refs(schema: Schema) -> Schema:
 
     Returns:
         An independent schema with no references or definitions.
+
     """
 
     def resolve(
@@ -160,6 +162,7 @@ def normalize_schema(schema: Schema) -> Schema:
 
     Returns:
         An independent normalized schema.
+
     """
 
     def normalize(node: Schema, path: str) -> Schema:
@@ -212,6 +215,7 @@ def map_types(schema: Schema) -> Schema:
 
     Returns:
         An independent schema using BSON type names.
+
     """
     mapping = {
         "integer": ["int", "long"],
@@ -260,6 +264,7 @@ def validate_compatibility(schema: Schema) -> Schema:
 
     Returns:
         An independent, compatible schema.
+
     """
 
     def validate(node: Schema, path: str) -> Schema:
@@ -314,6 +319,7 @@ def mongodb_schema(schema: Schema) -> Schema:
 
     Raises:
         SchemaGenerationException: If the root is not an object schema.
+
     """
     resolved = resolve_refs(schema)
     normalized = normalize_schema(resolved)

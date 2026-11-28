@@ -59,7 +59,8 @@ async def main() -> None:
                     documents = await cursor.to_list()
             except ServerSelectionError:
                 log.warning(
-                    "No eligible server for %s", preference.model_dump(),
+                    "No eligible server for %s",
+                    preference.model_dump(),
                 )
             else:
                 log.info("%s: found: %s", preference.model_dump(), documents)

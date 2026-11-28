@@ -20,12 +20,16 @@ if TYPE_CHECKING:
 class PoolRegistry(IPoolProvider):
     """Lazily create and own one connection pool per server address."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         connection_factory: ConnectionFactory,
         *,
         max_pool_size: int = 100,
         connection_timeout: float | None = 10.0,
+        min_pool_size: int = 0,
+        max_connecting: int = 2,
+        wait_queue_timeout: float | None = None,
+        max_idle_time: float | None = None,
         pool_factory: Callable[..., ConnectionPool] = ConnectionPool,
     ) -> None:
         if max_pool_size < 1:
@@ -35,6 +39,12 @@ class PoolRegistry(IPoolProvider):
         self._connection_factory = connection_factory
         self._max_pool_size = max_pool_size
         self._connection_timeout = connection_timeout
+        self._pool_options = {
+            "min_pool_size": min_pool_size,
+            "max_connecting": max_connecting,
+            "wait_queue_timeout": wait_queue_timeout,
+            "max_idle_time": max_idle_time,
+        }
         self._pool_factory = pool_factory
         self._pools: dict[tuple[str, int], ConnectionPool] = {}
         self._retiring: set[asyncio.Task[None]] = set()
@@ -45,6 +55,7 @@ class PoolRegistry(IPoolProvider):
 
         Raises:
             PoolClosedError: if pool is closed.
+
         """
         if self._closed:
             msg = "pool registry is closed"
@@ -58,6 +69,7 @@ class PoolRegistry(IPoolProvider):
                 lambda: self._connection_factory.create(address),
                 max_pool_size=self._max_pool_size,
                 connection_timeout=self._connection_timeout,
+                **self._pool_options,
             )
             self._pools[key] = pool
         return pool
@@ -76,6 +88,7 @@ class PoolRegistry(IPoolProvider):
 
         Returns:
             Whether ``pool`` is the current pool for ``address``.
+
         """
         return self._pools.get(self._key(address)) is pool
 

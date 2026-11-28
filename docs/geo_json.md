@@ -100,9 +100,16 @@ from kover.geo import (
 
 point = Point(coordinates=(40, 5))
 line = LineString(coordinates=[(40, 5), (41, 6)])
-polygon = Polygon(coordinates=[[
-    (0, 0), (3, 6), (6, 1), (0, 0),
-]])
+polygon = Polygon(
+    coordinates=[
+        [
+            (0, 0),
+            (3, 6),
+            (6, 1),
+            (0, 0),
+        ]
+    ]
+)
 points = MultiPoint(coordinates=[(40, 5), (41, 6)])
 lines = MultiLineString(coordinates=[[(40, 5), (41, 6)]])
 polygons = MultiPolygon(coordinates=[polygon.coordinates])
@@ -117,10 +124,12 @@ from pydantic import TypeAdapter
 
 from kover.geo import Geometry
 
-geometry = TypeAdapter(Geometry).validate_python({
-    "type": "Point",
-    "coordinates": [40, 5],
-})
+geometry = TypeAdapter(Geometry).validate_python(
+    {
+        "type": "Point",
+        "coordinates": [40, 5],
+    }
+)
 
 
 class Region(Document):
@@ -174,14 +183,17 @@ Queries remain ordinary MongoDB dictionaries. Use `.model_dump()` for
 
 ```python
 origin = Point(coordinates=(37.6173, 55.7558))
-nearby = await places.find({
-    "location": {
-        "$near": {
-            "$geometry": origin.model_dump(),
-            "$maxDistance": 1000,
+nearby = await places.find(
+    {
+        "location": {
+            "$near": {
+                "$geometry": origin.model_dump(),
+                "$maxDistance": 1000,
+            },
         },
     },
-}, cls=Place).to_list()
+    cls=Place,
+).to_list()
 ```
 
 `$near` returns nearest-first results and requires a geospatial index.
@@ -192,40 +204,54 @@ restrict `$near`, `$nearSphere`, and `$geoNear` inputs to `Point`.
 ### Containment and intersection
 
 ```python
-area = Polygon(coordinates=[[
-    (37.60, 55.74),
-    (37.64, 55.74),
-    (37.64, 55.77),
-    (37.60, 55.77),
-    (37.60, 55.74),
-]])
-within = await places.find({
-    "location": {
-        "$geoWithin": {
-            "$geometry": area.model_dump(),
+area = Polygon(
+    coordinates=[
+        [
+            (37.60, 55.74),
+            (37.64, 55.74),
+            (37.64, 55.77),
+            (37.60, 55.77),
+            (37.60, 55.74),
+        ]
+    ]
+)
+within = await places.find(
+    {
+        "location": {
+            "$geoWithin": {
+                "$geometry": area.model_dump(),
+            },
         },
     },
-}, cls=Place).to_list()
+    cls=Place,
+).to_list()
 
-intersecting = await places.find({
-    "location": {"$geoIntersects": {"$geometry": area.model_dump()}},
-}, cls=Place).to_list()
+intersecting = await places.find(
+    {
+        "location": {"$geoIntersects": {"$geometry": area.model_dump()}},
+    },
+    cls=Place,
+).to_list()
 ```
 
 ### Return distances with `$geoNear`
 
 ```python
-results = await places.aggregate([
-    # Find nearest documents and attach their distance in meters.
-    {"$geoNear": {
-        "near": origin.model_dump(),
-        "key": "location",
-        "distanceField": "distance_meters",
-        "spherical": True,
-        "maxDistance": 1000,
-    }},
-    {"$limit": 10},
-]).to_list()
+results = await places.aggregate(
+    [
+        # Find nearest documents and attach their distance in meters.
+        {
+            "$geoNear": {
+                "near": origin.model_dump(),
+                "key": "location",
+                "distanceField": "distance_meters",
+                "spherical": True,
+                "maxDistance": 1000,
+            }
+        },
+        {"$limit": 10},
+    ]
+).to_list()
 ```
 
 `$geoNear` must be the first pipeline stage and requires a geospatial index.
@@ -242,9 +268,15 @@ winding extension for **single-ring polygons** in `$geoWithin` and
 from kover.geo import StrictWindingCRS
 
 large_area = Polygon(
-    coordinates=[[
-        (-100, -60), (100, -60), (100, 60), (-100, 60), (-100, -60),
-    ]],
+    coordinates=[
+        [
+            (-100, -60),
+            (100, -60),
+            (100, 60),
+            (-100, 60),
+            (-100, -60),
+        ]
+    ],
     crs=StrictWindingCRS(),
 )
 ```

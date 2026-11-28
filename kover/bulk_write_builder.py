@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class BulkWriteBuilder:
     """Builder for bulk write operations."""
 
-    def __init__(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB bulk-write options.
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         *,
         ordered: bool = True,
@@ -36,15 +36,17 @@ class BulkWriteBuilder:
         self._namespaces: list[str] = []
 
     def _prepair_additional_params(self) -> dict[str, Any]:
-        return filter_non_null({
-            "ordered": self._ordered,
-            "bypassDocumentValidation": self._bypass_document_validation,
-            "comment": self._comment,
-            "let": self._let,
-            "errorsOnly": self._errors_only,
-            "cursor": self._cursor,
-            "writeConcern": {"w": self._write_concern},
-        })
+        return filter_non_null(
+            {
+                "ordered": self._ordered,
+                "bypassDocumentValidation": self._bypass_document_validation,
+                "comment": self._comment,
+                "let": self._let,
+                "errorsOnly": self._errors_only,
+                "cursor": self._cursor,
+                "writeConcern": {"w": self._write_concern},
+            },
+        )
 
     def _get_ns_idx(self, namespace: str) -> int:
         if namespace not in self._namespaces:
@@ -69,10 +71,12 @@ class BulkWriteBuilder:
     ) -> None:
         """Adds an Update operations into the builder."""
         idx = self._get_ns_idx(ns)
-        self._operations.append({
-            "update": idx,
-            **update.as_bulk_write_op(),
-        })
+        self._operations.append(
+            {
+                "update": idx,
+                **update.as_bulk_write_op(),
+            },
+        )
 
     def add_delete(
         self,
@@ -81,16 +85,19 @@ class BulkWriteBuilder:
     ) -> None:
         """Adds an Delete operations into the builder."""
         idx = self._get_ns_idx(ns)
-        self._operations.append({
-            "delete": idx,
-            **delete.as_bulk_write_op(),
-        })
+        self._operations.append(
+            {
+                "delete": idx,
+                **delete.as_bulk_write_op(),
+            },
+        )
 
     def build(self) -> dict[str, Any]:
         """Build the command.
 
         Returns:
             The command that was built for Kover.bulk_write method.
+
         """
         return {
             "bulkWrite": 1,

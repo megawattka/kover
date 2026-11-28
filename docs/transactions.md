@@ -101,11 +101,11 @@ from kover import Kover, ReadPreference, Session
 
 
 async def read_in_transaction(
-    client: Kover, session: Session,
+    client: Kover,
+    session: Session,
 ) -> list[dict[str, Any]]:
-    async with (
-        client.shop.events.find({}, session=session)
-        .read_preference(ReadPreference(mode="primary"))
+    async with client.shop.events.find({}, session=session).read_preference(
+        ReadPreference(mode="primary")
     ) as cursor:
         return await cursor.to_list()
 ```

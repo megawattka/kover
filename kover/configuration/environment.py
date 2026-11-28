@@ -47,6 +47,7 @@ def resolve_auth_db_from_env(
 
     Returns:
         The configured database name, unchanged.
+
     """
     source = os.environ if environ is None else environ
     return source.get(key, default)
@@ -64,6 +65,7 @@ def read_auth_credentials_from_env(
 
     Raises:
         CredentialsException: if username or password is missing
+
     """
     source = dict(os.environ if environ is None else environ)
     username = source.get("MONGO_USER")
@@ -88,6 +90,7 @@ def get_runtime_environment() -> RuntimeEnvironment:
     Returns:
         Fresh OS and Python metadata for the hello client document. Hostname
         and process environment variables are deliberately not included.
+
     """
     uname = platform.uname()
     implementation = sys.implementation
@@ -108,6 +111,7 @@ def is_faas() -> bool:
 
     Returns:
         Whether the process appears to run in a FaaS environment.
+
     """
     env = os.environ
     return bool(

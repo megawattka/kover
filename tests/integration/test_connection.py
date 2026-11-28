@@ -20,9 +20,9 @@ class ConnectionIntegrationTests(MongoTestCase):
             max_pool_size=2,
         )
         self.addAsyncCleanup(client.close)
-        statuses = await asyncio.gather(*(
-            client.command({"connectionStatus": 1}) for _ in range(12)
-        ))
+        statuses = await asyncio.gather(
+            *(client.command({"connectionStatus": 1}) for _ in range(12)),
+        )
         if credentials is not None:
             for status in statuses:
                 assert {
@@ -57,8 +57,10 @@ class ConnectionIntegrationTests(MongoTestCase):
         auth = ""
         if credentials is not None:
             auth = (
-                quote(credentials.username, safe="") + ":"
-                + quote(credentials.password, safe="") + "@"
+                quote(credentials.username, safe="")
+                + ":"
+                + quote(credentials.password, safe="")
+                + "@"
             )
         host = os.environ.get("MONGO_HOST", "127.0.0.1")
         if ":" in host:

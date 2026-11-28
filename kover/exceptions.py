@@ -30,6 +30,7 @@ class DriverError(Exception):
 
         Returns:
             True if label in labels False otherwise.
+
         """
         return label in self.error_labels
 
@@ -90,9 +91,8 @@ class OperationFailure(DriverError):
 
     @property
     def is_server_selection_error(self) -> bool:
-        """Whether a response indicates that the server role may have changed."""  # ruff: ignore[line-too-long]
-        code: int = self.code
-        return code in {
+        """Whether a resp indicates that the server role may have changed."""
+        return self.code in {
             91,  # ShutdownInProgress
             189,  # PrimarySteppedDown
             10058,  # LegacyNotPrimary

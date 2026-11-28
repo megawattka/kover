@@ -25,6 +25,7 @@ class ConnectionLease:
 
         Raises:
             RuntimeError: If this lease has already been released.
+
         """
         if self._connection is None:
             msg = "connection lease has been released"

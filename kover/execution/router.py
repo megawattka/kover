@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..topology.protocols import IServerSelector
 
 
-async def route_command(  # ruff: ignore[too-many-arguments] -- Independent routing and session inputs.
+async def route_command(  # ruff: ignore[too-many-arguments]
     command: dict[str, Any],
     *,
     selector: IServerSelector,
@@ -28,6 +28,7 @@ async def route_command(  # ruff: ignore[too-many-arguments] -- Independent rout
 
     Returns:
         The selected server address.
+
     """
     preference, _ = effective_read_preference(
         preference=read_preference or default_preference,

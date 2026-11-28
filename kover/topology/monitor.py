@@ -11,11 +11,11 @@ from pydantic import ValidationError
 
 from ..configuration.environment import is_faas
 from ..exceptions import OperationFailure, ProtocolError
-from ..network.hello import TopologyVersion
 from .description import ServerDescription, ServerType
 from .options import MIN_HEARTBEAT_INTERVAL
 from .sdam import Topology
 from .state import TopologyState
+from .version import TopologyVersion
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -99,6 +99,7 @@ class TopologyMonitor:
 
         Returns:
             An initialized monitoring connection.
+
         """
         async with self._connections:
             return await self._factory.create_monitor(
@@ -115,6 +116,7 @@ class TopologyMonitor:
 
         Returns:
             Whether the worker remains active after publication.
+
         """
         if self._workers.get(_key(worker.address)) is not worker:
             return False

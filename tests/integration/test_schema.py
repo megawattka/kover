@@ -550,7 +550,7 @@ async def test_generated_schema_is_used_directly(
 async def test_native_bson_validator_on_mongodb(
     database: Database,
     annotation: type,
-    value: Any,  # ruff: ignore[any-type]
+    value: Any,
 ) -> None:
     model = create_model(
         "Native",

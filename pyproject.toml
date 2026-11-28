@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kover"
-version = "3.4.4"
+version = "3.4.5"
 description = "experimental/modern async MongoDB driver with Pydantic-first API"
 readme = "README.md"
 authors = [{ name = "megawattka", email = "gunter56741@gmail.com" }]
@@ -71,7 +71,6 @@ docstring-code-line-length = "dynamic"
 preview = true
 ignore = [
     "implicit-namespace-package",
-    "missing-todo-link",
     "relative-imports",
     "error-suffix-on-exception-name",
     "assert",
@@ -79,6 +78,7 @@ ignore = [
     "undocumented-magic-method",
     "undocumented-public-init",
     "missing-copyright-notice",
+    "async-function-with-timeout",
 ]
 select = ["ALL"]
 unfixable = [
@@ -99,6 +99,13 @@ strict-checking = true
     "typing-only-standard-library-import",  # type checking blocks
     "undocumented-public-module",  # module docstring
     "magic-value-comparison",  # constant comparisons
+    "any-type",
+    "import-private-name",
+    "hardcoded-password-string",
+    "hardcoded-password-func-arg",
+    "too-many-statements-in-try-clause",
+    "too-many-statements",
+    "complex-structure"
 ]
 
 [tool.ruff.lint.flake8-type-checking]

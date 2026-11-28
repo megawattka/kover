@@ -15,7 +15,7 @@ from kover.models.read_preference import ReadPreference
 
 
 async def test_make_client_composes_and_selects_server() -> None:
-    password_value = "secret"  # ruff: ignore[hardcoded-password-string]
+    password_value = "secret"
     credentials = AuthCredentials(username="user", password=password_value)
     preference = ReadPreference(mode="secondary")
     concern = WriteConcern(w=2, j=True)
@@ -57,11 +57,18 @@ async def test_make_client_composes_and_selects_server() -> None:
         factory.assert_called_once_with(
             credentials=credentials,
             tls=True,
+            loop=None,
             compression=["zlib"],
             zlib_compression_level=9,
             application={"name": "test"},
-            loop=None,
             codec_options=codec_options,
+            socket_timeout=None,
+            tls_allow_invalid_certificates=False,
+            tls_allow_invalid_hostnames=False,
+            tls_insecure=False,
+            tls_ca_file=None,
+            tls_certificate_key_file=None,
+            tls_certificate_key_file_password=None,
         )
         probe.assert_called_once_with(factory.return_value)
         settings = discovery.call_args.kwargs["options"]
@@ -78,13 +85,18 @@ async def test_make_client_composes_and_selects_server() -> None:
         selector.return_value.select.assert_awaited_once_with(preference)
         pools.assert_called_once_with(
             factory.return_value,
+            min_pool_size=0,
+            max_connecting=2,
+            wait_queue_timeout=None,
             max_pool_size=5,
             connection_timeout=None,
+            max_idle_time=None,
         )
         executor.assert_called_once_with(
             selector=selector.return_value,
             pools=pools.return_value,
             default_preference=preference,
+            timeout=None,
         )
         await client.command({"insert": "items"})
         assert (
@@ -135,7 +147,7 @@ async def test_from_uri_preserves_all_seeds_and_normalized_options() -> None:
     )
     assert args.kwargs["credentials"] == AuthCredentials(
         username="user",
-        password="other-secret",  # ruff: ignore[hardcoded-password-func-arg]
+        password="other-secret",
         auth_database="authdb",
     )
     assert args.kwargs["write_concern"] == WriteConcern(

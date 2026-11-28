@@ -28,6 +28,7 @@ def decode_component(value: str) -> str:
 
     Raises:
         ValueError: If the component contains invalid escapes or NUL.
+
     """
     if re.search(r"%(?![0-9a-fA-F]{2})", value):
         msg = "Invalid percent escape in MongoDB URI"
@@ -114,6 +115,7 @@ def parse_host(
 
     Raises:
         ValueError: If the address is empty, malformed, or a Unix socket.
+
     """
     if "/" in value or "\\" in value:
         msg = "Unix domain sockets are not supported"

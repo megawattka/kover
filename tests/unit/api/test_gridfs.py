@@ -16,7 +16,11 @@ def upload() -> tuple[GridFSUploadStream, AsyncMock, AsyncMock, AsyncMock]:
     chunks.insert_many = AsyncMock()
     chunks.delete = AsyncMock()
     stream = GridFSUploadStream(
-        files, chunks, filename="file", chunk_size=1, add_sha1=True,
+        files,
+        chunks,
+        filename="file",
+        chunk_size=1,
+        add_sha1=True,
         metadata=None,
     )
     return stream, files.insert_one, chunks.insert_many, chunks.delete
@@ -68,9 +72,12 @@ async def test_source_error_is_preserved_when_abort_fails(
         await upload_then_fail()
 
     publish.assert_not_awaited()
-    delete.assert_awaited_once_with(Delete(
-        {"files_id": {"$eq": stream.file_id}}, limit=0,
-    ))
+    delete.assert_awaited_once_with(
+        Delete(
+            {"files_id": {"$eq": stream.file_id}},
+            limit=0,
+        ),
+    )
     assert "delete failed" in failure.value.__notes__[0]
 
 

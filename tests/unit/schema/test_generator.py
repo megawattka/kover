@@ -25,7 +25,7 @@ import pytest
 
 from kover.exceptions import SchemaGenerationException
 from kover.schema import Document, MongoDBSchemaGenerator
-from kover.schema._pipeline import (  # ruff: ignore[import-private-name]
+from kover.schema._pipeline import (
     map_types,
     mongodb_schema,
     normalize_schema,
@@ -194,7 +194,7 @@ def test_real_pydantic_format_is_rejected() -> None:
         date,
     ],
 )
-def test_unenforceable_native_constraints_raise(annotation: Any) -> None:  # ruff: ignore[any-type]
+def test_unenforceable_native_constraints_raise(annotation: Any) -> None:
     model = create_model(
         "Unsupported",
         value=(annotation, ...),
@@ -252,7 +252,7 @@ def test_unresolvable_refs_raise(reference: str) -> None:
         validate_compatibility,
     ],
 )
-def test_pipeline_stages_make_independent_copies(stage: Any) -> None:  # ruff: ignore[any-type]
+def test_pipeline_stages_make_independent_copies(stage: Any) -> None:
     source = {"properties": {"value": {"enum": [{"type": "data"}]}}}
     original = deepcopy(source)
     result = stage(source)

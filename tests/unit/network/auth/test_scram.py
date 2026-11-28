@@ -24,6 +24,7 @@ def make_exchange(
 
     Returns:
         Mock command callback and the expected client/server nonces/signature.
+
     """
     digest_name = "sha1" if mechanism == "SCRAM-SHA-1" else "sha256"
     digest = hashlib.sha1 if digest_name == "sha1" else hashlib.sha256
@@ -36,8 +37,12 @@ def make_exchange(
     server_nonce = nonce + b"server"
     salt = b"test-salt"
     server_first = (
-        b"r=" + server_nonce + b",s=" + b64encode(salt)
-        + b",i=" + str(iterations).encode()
+        b"r="
+        + server_nonce
+        + b",s="
+        + b64encode(salt)
+        + b",i="
+        + str(iterations).encode()
     )
     first_bare = b"n=" + credentials.username.encode() + b",r=" + nonce
     final_without_proof = b"c=biws,r=" + server_nonce
@@ -60,7 +65,7 @@ def make_exchange(
 async def test_scram_validates_server_and_sends_protocol_messages(
     mechanism: str,
 ) -> None:
-    password = "test-pass"  # ruff: ignore[hardcoded-password-string]
+    password = "test-pass"
     credentials = AuthCredentials(
         username="user",
         password=password,
@@ -96,7 +101,7 @@ async def test_scram_validates_server_and_sends_protocol_messages(
 
 
 async def test_scram_rejects_invalid_mechanism_and_server_values() -> None:
-    password = "test-pass"  # ruff: ignore[hardcoded-password-string]
+    password = "test-pass"
     credentials = AuthCredentials(username="user", password=password)
     command = AsyncMock()
     authenticator = ScramAuthenticator(command)
@@ -105,13 +110,16 @@ async def test_scram_rejects_invalid_mechanism_and_server_values() -> None:
     command.assert_not_awaited()
 
     command, _, _, _ = make_exchange(
-        "SCRAM-SHA-256", credentials,
+        "SCRAM-SHA-256",
+        credentials,
     )
-    bad_nonce_command = AsyncMock(return_value={
-        "payload": Binary(
-            b"r=wrong-server-nonce,s=c2FsdA==,i=4097",
-        ),
-    })
+    bad_nonce_command = AsyncMock(
+        return_value={
+            "payload": Binary(
+                b"r=wrong-server-nonce,s=c2FsdA==,i=4097",
+            ),
+        },
+    )
     with (
         patch(
             "kover.network.auth.scram.os.urandom",
@@ -137,15 +145,18 @@ async def test_scram_rejects_invalid_mechanism_and_server_values() -> None:
         pytest.raises(ValueError, match="iteration count"),
     ):
         await ScramAuthenticator(command).authenticate(
-            "SCRAM-SHA-256", credentials,
+            "SCRAM-SHA-256",
+            credentials,
         )
 
 
 async def test_scram_rejects_bad_proof_and_incomplete_exchange() -> None:
-    password = "test-pass"  # ruff: ignore[hardcoded-password-string]
+    password = "test-pass"
     credentials = AuthCredentials(username="user", password=password)
     command, _, _, _ = make_exchange(
-        "SCRAM-SHA-256", credentials, valid_signature=False,
+        "SCRAM-SHA-256",
+        credentials,
+        valid_signature=False,
     )
     with (
         patch(
@@ -155,11 +166,14 @@ async def test_scram_rejects_bad_proof_and_incomplete_exchange() -> None:
         pytest.raises(ValueError, match="signatures differ"),
     ):
         await ScramAuthenticator(command).authenticate(
-            "SCRAM-SHA-256", credentials,
+            "SCRAM-SHA-256",
+            credentials,
         )
 
     command, _, _, _ = make_exchange(
-        "SCRAM-SHA-256", credentials, done=False,
+        "SCRAM-SHA-256",
+        credentials,
+        done=False,
     )
     with (
         patch(
@@ -169,5 +183,6 @@ async def test_scram_rejects_bad_proof_and_incomplete_exchange() -> None:
         pytest.raises(RuntimeError, match="not completed"),
     ):
         await ScramAuthenticator(command).authenticate(
-            "SCRAM-SHA-256", credentials,
+            "SCRAM-SHA-256",
+            credentials,
         )

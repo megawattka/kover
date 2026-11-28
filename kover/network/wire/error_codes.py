@@ -545,8 +545,12 @@ async def get_exception_type(code: str) -> type[OperationFailure]:
 
         exception_type = _exception_types.get(name)
         if exception_type is None:
-            exception_type = type(name, (OperationFailure,), {
-                "__module__": "kover.exceptions",
-            })
+            exception_type = type(
+                name,
+                (OperationFailure,),
+                {
+                    "__module__": "kover.exceptions",
+                },
+            )
             _exception_types[name] = exception_type
         return exception_type

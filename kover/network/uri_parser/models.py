@@ -24,6 +24,7 @@ def auth_database(options: dict[str, Any], database: str | None) -> str:
 
     Raises:
         ValueError: If an external mechanism specifies another authSource.
+
     """
     mechanism = options.get("authMechanism")
     if mechanism in _EXTERNAL_MECHANISMS:

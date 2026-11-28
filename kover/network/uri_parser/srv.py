@@ -30,6 +30,7 @@ def validate_srv_host(host: str) -> str:
 
     Raises:
         ValueError: If the seed is an IP address or not a DNS name.
+
     """
     try:
         ip_address(host)
@@ -75,6 +76,7 @@ async def resolve_srv(
 
     Raises:
         ValueError: If DNS fails or records violate MongoDB's discovery rules.
+
     """
     parent = validate_srv_host(host)
     lifetime = options.get("connectTimeoutMS") or 20.0

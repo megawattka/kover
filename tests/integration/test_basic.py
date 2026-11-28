@@ -37,7 +37,7 @@ class BasicTests(MongoTestCase):
     async def test_credentials_md5() -> None:
         credentials = AuthCredentials(
             username="user",
-            password="password",  # ruff: ignore[hardcoded-password-func-arg]
+            password="password",
         )
         assert credentials.md5_hash() == b"3bcfc22a1cd6be41bc7814c13d3ce94c"
 
@@ -94,7 +94,8 @@ class BasicTests(MongoTestCase):
         assert not await collection.delete(Delete({"name": "drake"}, limit=1))
         assert await collection.delete(Delete({"name": "dima"}, limit=1))
 
-    async def test_documents(self) -> None:  # ruff: ignore[no-self-use]
+    @staticmethod
+    async def test_documents() -> None:
         assert issubclass(User, Document)
         user = User(name="john", age=16)
         assert user.object_id is None

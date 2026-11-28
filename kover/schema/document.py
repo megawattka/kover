@@ -12,7 +12,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema  # ruff: ignore[typing-only-third-party-import]
 
-from kover.schema.generator import MongoDBSchemaGenerator
+from .generator import MongoDBSchemaGenerator
 
 
 class Document(BaseModel):
@@ -22,6 +22,7 @@ class Document(BaseModel):
     to serialize with field aliases. The ``object_id`` field uses alias
     ``_id`` and is omitted from dumps while its value is None.
     """
+
     model_config = ConfigDict(
         extra="forbid",
         use_enum_values=True,
@@ -45,6 +46,7 @@ class Document(BaseModel):
         Returns:
             A MongoDB validator document containing the generated schema
             under the ``"$jsonSchema"`` key.
+
         """
         return cls.model_json_schema(
             schema_generator=MongoDBSchemaGenerator,

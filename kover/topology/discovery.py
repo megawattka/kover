@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from ..exceptions import OperationFailure, PoolTimeoutError, ProtocolError
 from ..network.factory import ConnectionFactory
 from ..topology.probe import ServerProbe
-from .description import ServerDescription, ServerType  # ruff: ignore[typing-only-first-party-import]
+from .description import ServerType
 from .options import DiscoveryOptions
 from .sdam import Topology
 from .state import TopologyState
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from ..models.address import Address
     from ..models.credentials import AuthCredentials
+    from .description import ServerDescription
     from .protocols import IServerProbe
 
 
@@ -26,7 +27,7 @@ class ServerDiscovery:
 
     _MAX_CONCURRENT_PROBES: ClassVar[int] = 10
 
-    def __init__(  # ruff: ignore[too-many-arguments] -- Explicit discovery configuration and injectable components.
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         seeds: Sequence[Address],
         *,

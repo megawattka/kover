@@ -66,6 +66,7 @@ class GridFS:
 
         Returns:
             A new asynchronous GridFS upload stream.
+
         """
         size = DEFAULT_CHUNK_SIZE if chunk_size is None else chunk_size
         return GridFSUploadStream(
@@ -77,7 +78,7 @@ class GridFS:
             metadata=metadata,
         )
 
-    async def put(  # ruff: ignore[too-many-arguments] -- Explicit upload and metadata options.
+    async def put(  # ruff: ignore[too-many-arguments]
         self,
         data: GridFSPayloadT,
         *,
@@ -92,7 +93,8 @@ class GridFS:
         Seekable file objects are read from the start. Caller-owned files and
         async sources are not closed. Local file reads run in a worker thread.
 
-        Parameters:
+        Parameters
+        ----------
             data : Bytes, text, a path, a file, or an async iterable of bytes.
             filename : The name of the file, defaults to None.
             encoding : Encoding to use if data is a string,
@@ -104,17 +106,22 @@ class GridFS:
             metadata : Additional metadata to store with the file.
 
         Returns:
+        -------
             The ObjectId of the stored file.
+
         """
         if isinstance(data, Path) and not filename:
             filename = data.name
 
-        async with self.open_upload_stream(
-            filename,
-            chunk_size=chunk_size,
-            add_sha1=add_sha1,
-            metadata=metadata,
-        ) as stream, aclosing(read_blocks(data, encoding)) as blocks:
+        async with (
+            self.open_upload_stream(
+                filename,
+                chunk_size=chunk_size,
+                add_sha1=add_sha1,
+                metadata=metadata,
+            ) as stream,
+            aclosing(read_blocks(data, encoding)) as blocks,
+        ):
             async for block in blocks:
                 await stream.write(block)
 
@@ -128,16 +135,20 @@ class GridFS:
     ) -> tuple[File, BytesIO]:
         """Retrieve the whole file by ID (raises if the file is missing).
 
-        Parameters:
+        Parameters
+        ----------
             file_id : The unique identifier of the file to retrieve.
             check_sha1 : Whether to verify the SHA1 hash of the file data,
                 defaults to True.
 
         Returns:
+        -------
             The File object and its binary data.
+
         """
         file, stream = await self.open_download_stream(
-            file_id, check_sha1=check_sha1,
+            file_id,
+            check_sha1=check_sha1,
         )
         return file, await self._buffer_download(stream)
 
@@ -172,6 +183,7 @@ class GridFS:
 
         Raises:
             GridFSFileNotFound: If no file with the given ID is found.
+
         """
         file = await self._files.find_one({"_id": file_id}, cls=File)
         if file is None:
@@ -195,6 +207,7 @@ class GridFS:
 
         Returns:
             A stream over the file's chunks.
+
         """
         cursor = self._chunks.aggregate(
             [
@@ -220,7 +233,7 @@ class GridFS:
     ) -> tuple[File, BytesIO]:
         """Retrieve a file and its binary data from GridFS by filename.
 
-        Parameters:
+        Parameters
             filename : The name of the file to retrieve.
 
         Returns:
@@ -228,6 +241,7 @@ class GridFS:
 
         Raises:
             GridFSFileNotFound : If no file with the given filename is found.
+
         """
         file = await self._files.find_one({"filename": filename}, cls=File)
         if file is not None:
@@ -244,11 +258,14 @@ class GridFS:
     ) -> bool:
         """Delete a file and its associated chunks from GridFS by file ID.
 
-        Parameters:
+        Parameters
+        ----------
             file_id : The unique identifier of the file to delete.
 
         Returns:
+        -------
             True if the file was deleted, False otherwise.
+
         """
         deleted = await self._files.delete(Delete({"_id": file_id}, limit=1))
         if deleted:
@@ -260,6 +277,7 @@ class GridFS:
 
         Returns:
             The number of files deleted.
+
         """
         await self._chunks.clear()
         return await self._files.clear()
@@ -269,6 +287,7 @@ class GridFS:
 
         Returns:
             List of "File" objects, stored in GridFS.
+
         """
         cursor = self._files.find(cls=File)
         return await cursor.to_list()
@@ -279,11 +298,14 @@ class GridFS:
     ) -> bool:
         """Check if a file exists in GridFS by its ObjectId.
 
-        Parameters:
+        Parameters
+        ----------
             file_id : The unique identifier of the file to check.
 
         Returns:
+        -------
             True if the file exists, False otherwise.
+
         """
         file = await self._files.find_one({"_id": file_id})
         return file is not None
@@ -293,6 +315,7 @@ class GridFS:
 
         Returns:
             The GridFS instance with ensured indexes.
+
         """
         await self._chunks.create_indexes(CHUNKS_IDX)
         await self._files.create_indexes(FS_IDX)

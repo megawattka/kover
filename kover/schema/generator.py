@@ -48,6 +48,7 @@ def _core_contract(value: Any) -> Any:  # ruff: ignore[any-type]
 
     Returns:
         A comparable structural fingerprint of a native core schema.
+
     """
     if isinstance(value, dict):
         return tuple(
@@ -100,6 +101,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Raises:
             ValueError: If serialization mode is requested.
+
         """
         if mode != "validation":
             msg = "Only validation mode is supported."
@@ -113,6 +115,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             A fresh schema for this core node.
+
         """
         if schema["type"] in {"json-or-python", "function-wrap"}:
             contract = _core_contract(schema)
@@ -139,6 +142,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             False, disabling automatic field titles.
+
         """
         return False
 
@@ -148,6 +152,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             A BSON binary schema.
+
         """
         self._reject_constraints(schema, "min_length", "max_length")
         return {"bsonType": "binData"}
@@ -158,6 +163,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             A BSON binary schema.
+
         """
         self._reject_constraints(schema, "version")
         return {"bsonType": "binData"}
@@ -168,6 +174,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             A decimal schema with all expressible numeric constraints.
+
         """
         self._reject_constraints(schema, "max_digits", "decimal_places")
         keys = {
@@ -192,6 +199,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Returns:
             A BSON date schema.
+
         """
         self._reject_constraints(
             schema,
@@ -210,6 +218,7 @@ class MongoDBSchemaGenerator(GenerateJsonSchema):
 
         Raises:
             SchemaGenerationException: Always; use datetime instead.
+
         """
         msg = "datetime.date cannot be used as annotation; use datetime."
         raise SchemaGenerationException(

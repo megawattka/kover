@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import asyncio
+from typing import TYPE_CHECKING, Any, cast
 
 from ..exceptions import (
     NetworkError,
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 class CommandExecutor(ICommandExecutor):
     """Select a server, prepare metadata, and execute one command."""
 
-    def __init__(
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         *,
         selector: IServerSelector,
@@ -37,14 +38,16 @@ class CommandExecutor(ICommandExecutor):
         default_preference: ReadPreference | None = None,
         monitor: TopologyMonitor | None = None,
         pool_is_current: Callable[[Address, IServerPool], bool] | None = None,
+        timeout: float | None = None,
     ) -> None:
         self._selector = selector
         self._pools = pools
         self._default_preference = default_preference or ReadPreference()
         self._monitor = monitor
         self._pool_is_current = pool_is_current
+        self._timeout = timeout
 
-    async def execute(  # ruff: ignore[too-many-arguments] -- Implements the typed command execution contract.
+    async def execute(  # ruff: ignore[too-many-arguments]
         self,
         command: dict[str, Any],
         *,
@@ -67,7 +70,17 @@ class CommandExecutor(ICommandExecutor):
             OSError: If a socket operation fails before network translation.
             TimeoutError: If selection, connection checkout, or command
                 execution times out.
+
         """
+        if self._timeout is not None:
+            operation_deadline = (
+                asyncio.get_running_loop().time() + self._timeout
+            )
+            deadline = (
+                operation_deadline
+                if deadline is None
+                else min(deadline, operation_deadline)
+            )
         context = OperationContext(
             command=command,
             database=database,
@@ -105,6 +118,7 @@ class CommandExecutor(ICommandExecutor):
         except TimeoutError:
             # Checkout and command timeouts do not invalidate the server.
             raise
+
         except (NetworkError, ProtocolError, OSError) as exc:
             self._report_error(address, pool, exc)
             raise
@@ -117,7 +131,7 @@ class CommandExecutor(ICommandExecutor):
         if prepared.starts_transaction and session is not None:
             session.mark_transaction_started()
 
-        return CommandReply(reply, address)
+        return cast("dict[str, Any]", CommandReply(reply, address))
 
     def _report_error(
         self,

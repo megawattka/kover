@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 T_co = TypeVar("T_co", bound=Document, covariant=True)
 
 
-@classrepr("name", "database")  # ruff: ignore[too-many-public-methods] -- Collection facade exposes MongoDB operations.
+@classrepr("name", "database")  # ruff: ignore[too-many-public-methods]
 class Collection:
     """Collection.
 
@@ -37,6 +37,7 @@ class Collection:
         database : The database instance to which the collection belongs.
         options : Optional collection options.
         info : Optional collection metadata.
+
     """
 
     def __init__(
@@ -59,6 +60,7 @@ class Collection:
 
         Returns:
             The created or existing collection.
+
         """
         coll = await self.database.list_collections({"name": self.name})
         if not coll:
@@ -74,6 +76,7 @@ class Collection:
         Raises:
             ValueError : If the collection
                 namespace is not found in the database.
+
         """
         infos = await self.database.list_collections({"name": self.name})
         if not infos:
@@ -86,13 +89,17 @@ class Collection:
     async def coll_mod(self, params: dict[str, Any]) -> None:
         """Modify collection settings using the collMod command.
 
-        Parameters:
+        Parameters
+        ----------
             params : Dictionary of parameters to pass to the collMod command.
+
         """
-        await self.database.command({
-            "collMod": self.name,
-            **params,
-        })
+        await self.database.command(
+            {
+                "collMod": self.name,
+                **params,
+            },
+        )
 
     async def set_validator(
         self,
@@ -102,18 +109,22 @@ class Collection:
     ) -> None:
         """Set a validator for the collection.
 
-        Parameters:
+        Parameters
+        ----------
             validator : The validation rules to apply
                 to documents in the collection.
             level : The validation level to use (default is MODERATE).
+
         """
-        await self.coll_mod({
-            "validator": validator,
-            "validationLevel": level.value.lower(),
-        })
+        await self.coll_mod(
+            {
+                "validator": validator,
+                "validationLevel": level.value.lower(),
+            },
+        )
 
     # https://www.mongodb.com/docs/manual/reference/command/insert/
-    async def insert_one(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB insert options.
+    async def insert_one(  # ruff: ignore[too-many-arguments]
         self,
         document: dict[str, Any] | Document,
         /,
@@ -126,7 +137,8 @@ class Collection:
     ) -> ObjectId:
         """Insert one document into the collection.
 
-        Parameters:
+        Parameters
+        ----------
             document : The document itself.
             ordered : Whether the inserts should be
                 processed in order (default is True).
@@ -138,7 +150,9 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The boolean value that indicates document insertion.
+
         """
         ids = await self.insert_many(
             [document],
@@ -151,7 +165,7 @@ class Collection:
         return ids[0]
 
     # https://www.mongodb.com/docs/manual/reference/command/insert/
-    async def insert_many(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB insert options.
+    async def insert_many(  # ruff: ignore[too-many-arguments]
         self,
         documents: Sequence[dict[str, Any] | Document],
         /,
@@ -164,7 +178,8 @@ class Collection:
     ) -> list[ObjectId]:
         """Insert many documents at once into the collection.
 
-        Parameters:
+        Parameters
+        ----------
             documents : sequence of documents.
             ordered : Whether the inserts should be
                 processedin order (default is True).
@@ -176,7 +191,9 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The amount of documents that were successfully inserted.
+
         """
         insertable = [dict(maybe_to_dict(document)) for document in documents]
         document_ids: list[ObjectId] = []
@@ -184,19 +201,21 @@ class Collection:
             document_id = document.setdefault("_id", ObjectId())
             document_ids.append(document_id)
 
-        command: dict[str, Any] = filter_non_null({
-            "insert": self.name,
-            "ordered": ordered,
-            "documents": insertable,
-            "maxTimeMS": max_time_ms,
-            "bypassDocumentValidation": bypass_document_validation,
-            "comment": comment,
-        })
+        command: dict[str, Any] = filter_non_null(
+            {
+                "insert": self.name,
+                "ordered": ordered,
+                "documents": insertable,
+                "maxTimeMS": max_time_ms,
+                "bypassDocumentValidation": bypass_document_validation,
+                "comment": comment,
+            },
+        )
         await self.database.command(command, session=session)
         return document_ids
 
     # https://www.mongodb.com/docs/manual/reference/command/update/
-    async def update(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB update options.
+    async def update(  # ruff: ignore[too-many-arguments]
         self,
         *updates: Update,
         ordered: bool = True,
@@ -208,7 +227,8 @@ class Collection:
     ) -> int:
         """Update documents in the collection.
 
-        Parameters:
+        Parameters
+        ----------
             updates : One or more Update objects specifying
                 the update criteria and modifications.
             ordered : Whether the updates should
@@ -222,17 +242,21 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The number of documents updated.
+
         """
-        command = filter_non_null({
-            "update": self.name,
-            "updates": [update.model_dump() for update in updates],
-            "ordered": ordered,
-            "maxTimeMS": max_time_ms,
-            "bypassDocumentValidation": bypass_document_validation,
-            "comment": comment,
-            "let": let,
-        })
+        command = filter_non_null(
+            {
+                "update": self.name,
+                "updates": [update.model_dump() for update in updates],
+                "ordered": ordered,
+                "maxTimeMS": max_time_ms,
+                "bypassDocumentValidation": bypass_document_validation,
+                "comment": comment,
+                "let": let,
+            },
+        )
 
         request = await self.database.command(
             command,
@@ -241,7 +265,7 @@ class Collection:
         return request["nModified"]
 
     # https://www.mongodb.com/docs/manual/reference/command/delete
-    async def delete(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB delete options.
+    async def delete(  # ruff: ignore[too-many-arguments]
         self,
         *deletes: Delete,
         comment: str | None = None,
@@ -253,7 +277,8 @@ class Collection:
     ) -> int:
         """Delete documents from the collection.
 
-        Parameters:
+        Parameters
+        ----------
             deletes : One or more Delete objects
                 specifying the deletion criteria.
             comment : A comment to attach to the operation.
@@ -265,17 +290,21 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The number of documents deleted.
+
         """
-        command = filter_non_null({
-            "delete": self.name,
-            "deletes": [delete.model_dump() for delete in deletes],
-            "comment": comment,
-            "let": let,
-            "ordered": ordered,
-            "writeConcern": maybe_to_dict(write_concern),
-            "maxTimeMS": max_time_ms,
-        })
+        command = filter_non_null(
+            {
+                "delete": self.name,
+                "deletes": [delete.model_dump() for delete in deletes],
+                "comment": comment,
+                "let": let,
+                "ordered": ordered,
+                "writeConcern": maybe_to_dict(write_concern),
+                "maxTimeMS": max_time_ms,
+            },
+        )
 
         request = await self.database.command(
             command,
@@ -290,6 +319,7 @@ class Collection:
 
         Returns:
             The number of documents deleted.
+
         """
         deletion = Delete({}, limit=0)
         return await self.delete(deletion)
@@ -300,8 +330,7 @@ class Collection:
         filter_: dict[str, Any] | None,
         cls: None = None,
         session: Session | None = None,
-    ) -> dict[str, Any] | None:
-        ...
+    ) -> dict[str, Any] | None: ...
 
     @overload
     async def find_one(
@@ -309,8 +338,7 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: type[T_co] = Document,
         session: Session | None = None,
-    ) -> T_co | None:
-        ...
+    ) -> T_co | None: ...
 
     # same as .find but has explicit .to_list and limit 1
     async def find_one(
@@ -321,19 +349,26 @@ class Collection:
     ) -> T_co | dict[str, Any] | None:
         """Find a single document in the collection matching the filter.
 
-        Parameters:
+        Parameters
+        ----------
             filter_ : The filter criteria for selecting the document.
             cls : The class to deserialize the document into.
             session : The logical session for the operation.
 
         Returns:
+        -------
             The first matching document or None if no document matches.
+
         """
-        documents = await self.find(
-            filter_=filter_,
-            cls=cls,
-            session=session,
-        ).limit(1).to_list()
+        documents = (
+            await self.find(
+                filter_=filter_,
+                cls=cls,
+                session=session,
+            )
+            .limit(1)
+            .to_list()
+        )
         if documents:
             return documents[0]
         return None
@@ -344,8 +379,7 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: None = None,
         session: Session | None = None,
-    ) -> Cursor[dict[str, Any]]:
-        ...
+    ) -> Cursor[dict[str, Any]]: ...
 
     @overload
     def find(
@@ -353,8 +387,7 @@ class Collection:
         filter_: dict[str, Any] | None,
         cls: type[T_co],
         session: Session | None = None,
-    ) -> Cursor[T_co]:
-        ...
+    ) -> Cursor[T_co]: ...
 
     @overload
     def find(
@@ -363,8 +396,7 @@ class Collection:
         *,
         cls: type[T_co],
         session: Session | None = None,
-    ) -> Cursor[T_co]:
-        ...
+    ) -> Cursor[T_co]: ...
 
     def find(
         self,
@@ -374,13 +406,16 @@ class Collection:
     ) -> Cursor[T_co] | Cursor[dict[str, Any]]:
         """Find documents in the collection matching the filter.
 
-        Parameters:
+        Parameters
+        ----------
             filter_ : The filter criteria for selecting documents.
             cls : The class to deserialize the documents into.
             session : The logical session for the operation.
 
         Returns:
+        -------
             A cursor for iterating over the matching documents.
+
         """
         query = {
             "find": self.name,
@@ -403,7 +438,7 @@ class Collection:
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/aggregate/
-    def aggregate(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB aggregation options.
+    def aggregate(  # ruff: ignore[too-many-arguments]
         self,
         pipeline: list[dict[str, Any]],
         *,
@@ -422,7 +457,8 @@ class Collection:
     ) -> Cursor[dict[str, Any]]:
         """Create a cursor for an aggregation pipeline on the collection.
 
-        Parameters:
+        Parameters
+        ----------
             pipeline : The aggregation pipeline stages.
             explain : Whether to return information on
                 the execution of the pipeline.
@@ -440,23 +476,27 @@ class Collection:
             session : The logical session.
 
         Returns:
+        -------
             A cursor for iterating over the aggregation results.
+
         """
-        command = filter_non_null({
-            "aggregate": self.name,
-            "pipeline": pipeline,
-            "cursor": cursor or {},
-            "explain": explain,
-            "allowDiskUse": allow_disk_use,
-            "maxTimeMS": max_time_ms,
-            "bypassDocumentValidation": bypass_document_validation,
-            "readConcern": maybe_to_dict(read_concern),
-            "collation": maybe_to_dict(collation),
-            "hint": hint,
-            "comment": comment,
-            "writeConcern": maybe_to_dict(write_concern),
-            "let": let,
-        })
+        command = filter_non_null(
+            {
+                "aggregate": self.name,
+                "pipeline": pipeline,
+                "cursor": cursor or {},
+                "explain": explain,
+                "allowDiskUse": allow_disk_use,
+                "maxTimeMS": max_time_ms,
+                "bypassDocumentValidation": bypass_document_validation,
+                "readConcern": maybe_to_dict(read_concern),
+                "collation": maybe_to_dict(collation),
+                "hint": hint,
+                "comment": comment,
+                "writeConcern": maybe_to_dict(write_concern),
+                "let": let,
+            },
+        )
         return Cursor(
             query=command,
             collection=self,
@@ -465,10 +505,11 @@ class Collection:
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/distinct/
-    async def distinct(  # ruff: ignore[too-many-arguments, too-many-positional-arguments] -- Preserve public query options and positional compatibility.
+    async def distinct(  # ruff: ignore[too-many-arguments]
         self,
         key: str,
         query: dict[str, Any] | None = None,
+        *,
         collation: Collation | None = None,
         comment: str | None = None,
         read_concern: ReadConcern | None = None,
@@ -477,7 +518,8 @@ class Collection:
     ) -> list[object]:
         """Return a list of distinct values for the specified key.
 
-        Parameters:
+        Parameters
+        ----------
             key : The field for which to return distinct values.
             query : A query that specifies the documents from
                 which to retrieve distinct values.
@@ -488,17 +530,21 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The list of distinct values for the specified key.
+
         """
-        command = filter_non_null({
-            "distinct": self.name,
-            "key": key,
-            "query": query or {},
-            "collation": maybe_to_dict(collation),
-            "comment": comment,
-            "readConcern": maybe_to_dict(read_concern),
-            "hint": hint,
-        })
+        command = filter_non_null(
+            {
+                "distinct": self.name,
+                "key": key,
+                "query": query or {},
+                "collation": maybe_to_dict(collation),
+                "comment": comment,
+                "readConcern": maybe_to_dict(read_concern),
+                "hint": hint,
+            },
+        )
 
         request = await self.database.command(
             command,
@@ -507,9 +553,10 @@ class Collection:
         return request["values"]
 
     # https://www.mongodb.com/docs/manual/reference/command/count
-    async def count(  # ruff: ignore[too-many-arguments, too-many-positional-arguments] -- Preserve public query options and positional compatibility.
+    async def count(  # ruff: ignore[too-many-arguments]
         self,
         query: dict[str, Any] | None = None,
+        *,
         limit: int = 0,
         skip: int = 0,
         hint: str | None = None,
@@ -521,7 +568,8 @@ class Collection:
     ) -> int:
         """Count the number of documents in the collection matching the query.
 
-        Parameters:
+        Parameters
+        ----------
             query : The filter criteria for selecting documents.
             limit : The maximum number of documents to count.
             skip : The number of documents to skip before counting.
@@ -533,19 +581,23 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
+        -------
             The number of documents matching the query.
+
         """
-        command = filter_non_null({
-            "count": self.name,
-            "query": query or {},
-            "limit": limit,
-            "maxTimeMS": max_time_ms,
-            "readConcern": maybe_to_dict(read_concern),
-            "skip": skip,
-            "hint": hint,
-            "collation": maybe_to_dict(collation),
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "count": self.name,
+                "query": query or {},
+                "limit": limit,
+                "maxTimeMS": max_time_ms,
+                "readConcern": maybe_to_dict(read_concern),
+                "skip": skip,
+                "hint": hint,
+                "collation": maybe_to_dict(collation),
+                "comment": comment,
+            },
+        )
         request = await self.database.command(command, session=session)
         return request["n"]
 
@@ -558,23 +610,26 @@ class Collection:
     ) -> None:
         """Convert the collection to a capped with the specified size.
 
-        Parameters:
+        Parameters
             size : The maximum size in bytes for the capped collection.
             write_concern : The write concern for the operation.
             comment : A comment to attach to the operation.
 
         Raises:
             ValueError : If the specified size is less than or equal to zero.
+
         """
         if size <= 0:
             msg = "Cannot set size below zero."
             raise ValueError(msg)
-        command = filter_non_null({
-            "convertToCapped": self.name,
-            "size": size,
-            "comment": comment,
-            "writeConcern": maybe_to_dict(write_concern),
-        })
+        command = filter_non_null(
+            {
+                "convertToCapped": self.name,
+                "size": size,
+                "comment": comment,
+                "writeConcern": maybe_to_dict(write_concern),
+            },
+        )
         await self.database.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/createIndexes/
@@ -585,25 +640,26 @@ class Collection:
     ) -> None:
         """Create one or more indexes on the collection.
 
-        Parameters:
+        Parameters
             indexes : One or more Index objects
                 specifying the indexes to create.
             comment : A comment to attach to the operation.
 
         Raises:
             ValueError : If no indexes are provided.
+
         """
         if len(indexes) == 0:
             msg = "Empty sequence of indexes"
             raise ValueError(msg)
 
-        command = filter_non_null({
-            "createIndexes": self.name,
-            "indexes": [
-                index.model_dump() for index in indexes
-            ],
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "createIndexes": self.name,
+                "indexes": [index.model_dump() for index in indexes],
+                "comment": comment,
+            },
+        )
         await self.database.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/listIndexes/
@@ -612,10 +668,15 @@ class Collection:
 
         Returns:
             Index objects representing the collection's indexes.
+
         """
-        cursor: Cursor[dict[str, Any]] = Cursor({
-            "listIndexes": self.name,
-        }, collection=self, decoder=raw_decoder)
+        cursor: Cursor[dict[str, Any]] = Cursor(
+            {
+                "listIndexes": self.name,
+            },
+            collection=self,
+            decoder=raw_decoder,
+        )
 
         return [
             Index(
@@ -651,18 +712,22 @@ class Collection:
     ) -> None:
         """Drop one or more indexes from the collection.
 
-        Parameters:
+        Parameters
+        ----------
             indexes : The name(s) of the index(es) to drop.
                 If None and drop_all is True, all indexes are dropped.
             drop_all : If True and indexes is None,
                 all indexes will be dropped.
+
         """
         if drop_all and indexes is None:
             indexes = "*"
-        await self.database.command({
-            "dropIndexes": self.name,
-            "index": indexes,
-        })
+        await self.database.command(
+            {
+                "dropIndexes": self.name,
+                "index": indexes,
+            },
+        )
 
     async def drop(self) -> None:
         """Drop current collection.

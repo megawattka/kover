@@ -30,6 +30,7 @@ class Handshake:
 
         Returns:
             Validated server capabilities.
+
         """
         document = dict(payload)
         if credentials is not None:

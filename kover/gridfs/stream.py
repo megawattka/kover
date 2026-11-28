@@ -64,7 +64,8 @@ class GridFSDownloadStream:
         try:
             size = self._output_size
             data = (
-                await self._read_chunk() if size is None
+                await self._read_chunk()
+                if size is None
                 else await self._read_block(size)
             )
         except BaseException as exc:

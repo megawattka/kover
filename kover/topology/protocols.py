@@ -50,7 +50,7 @@ class IServerSelector(Protocol):
         ...
 
     def invalidate(self, address: Address) -> None:
-        """Forget the cached description for a server that failed an operation."""  # ruff: ignore[line-too-long]
+        """Forget the cached description for a server that failed an op."""
         ...
 
     async def select(

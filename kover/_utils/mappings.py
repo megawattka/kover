@@ -24,6 +24,7 @@ def get_hello_payload(
 
     Returns:
         hello payload used for discovery and connecting.
+
     """
     payload: dict[str, Any] = {
         "hello": 1.0,
@@ -46,6 +47,7 @@ def raw_decoder(payload: dict[str, Any]) -> dict[str, Any]:
 
     Returns:
         The original payload without any modifications.
+
     """
     return payload
 
@@ -55,6 +57,7 @@ def chain[T](iterable: Iterable[Iterable[T]]) -> list[T]:
 
     Returns:
         Flattened list containing all elements from the input iterables.
+
     """
     return [*itertools.chain.from_iterable(iterable)]
 
@@ -64,6 +67,7 @@ def filter_non_null(doc: dict[str, Any]) -> dict[str, Any]:
 
     Returns:
         A new dictionary with all None values removed.
+
     """
     return {k: v for k, v in doc.items() if v is not None}
 
@@ -86,6 +90,7 @@ def maybe_to_dict(
 
     Returns:
         The object converted to a dictionary, or None if the input is None.
+
     """
     if obj is None or isinstance(obj, dict):
         return obj

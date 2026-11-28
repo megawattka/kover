@@ -52,15 +52,17 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
             payload = f"{worker_id:04d}" * 512
             for round_id in range(rounds):
                 selector = {"worker": worker_id, "round": round_id}
-                ids = await collection.insert_many([
-                    {
-                        **selector,
-                        "sequence": sequence,
-                        "payload": payload,
-                        "updated": False,
-                    }
-                    for sequence in range(batch_size)
-                ])
+                ids = await collection.insert_many(
+                    [
+                        {
+                            **selector,
+                            "sequence": sequence,
+                            "payload": payload,
+                            "updated": False,
+                        }
+                        for sequence in range(batch_size)
+                    ],
+                )
                 assert len(ids) == batch_size
                 assert len(set(ids)) == batch_size
 
@@ -76,9 +78,16 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
                     for doc in documents
                 )
 
-                assert await collection.update(Update(
-                    selector, {"$set": {"updated": True}}, multi=True,
-                )) == batch_size
+                assert (
+                    await collection.update(
+                        Update(
+                            selector,
+                            {"$set": {"updated": True}},
+                            multi=True,
+                        ),
+                    )
+                    == batch_size
+                )
                 async with collection.find(selector).batch_size(9) as cursor:
                     updated = await cursor.to_list()
                 assert {doc["_id"] for doc in updated} == set(ids)
@@ -86,14 +95,18 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
                     doc["updated"] is True and doc["payload"] == payload
                     for doc in updated
                 )
-                assert await collection.delete(
-                    Delete(selector, limit=0),
-                ) == batch_size
+                assert (
+                    await collection.delete(
+                        Delete(selector, limit=0),
+                    )
+                    == batch_size
+                )
                 assert await collection.find_one(selector) is None
 
-        await self.run_workers(start, [
-            worker(worker_id) for worker_id in range(worker_count)
-        ])
+        await self.run_workers(
+            start,
+            [worker(worker_id) for worker_id in range(worker_count)],
+        )
         assert await collection.count() == 0
         assert await self.database.ping()
 
@@ -103,19 +116,28 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
         collection = await self.database.create_collection("shared")
         writer_count, reader_count, rounds, document_count = 16, 8, 8, 128
         payload = "shared-data-" * 180
-        await collection.insert_many([
-            {"sequence": sequence, "updates": 0, "payload": payload}
-            for sequence in range(document_count)
-        ])
+        await collection.insert_many(
+            [
+                {"sequence": sequence, "updates": 0, "payload": payload}
+                for sequence in range(document_count)
+            ],
+        )
         start = asyncio.Event()
         expected_updates = writer_count * rounds
 
         async def writer() -> None:
             await start.wait()
             for _ in range(rounds):
-                assert await collection.update(Update(
-                    {}, {"$inc": {"updates": 1}}, multi=True,
-                )) == document_count
+                assert (
+                    await collection.update(
+                        Update(
+                            {},
+                            {"$inc": {"updates": 1}},
+                            multi=True,
+                        ),
+                    )
+                    == document_count
+                )
 
         async def reader() -> None:
             await start.wait()
@@ -127,16 +149,20 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
                 assert {doc["sequence"] for doc in documents} == set(previous)
                 for document in documents:
                     sequence, updates = (
-                        document["sequence"], document["updates"],
+                        document["sequence"],
+                        document["updates"],
                     )
                     assert previous[sequence] <= updates <= expected_updates
                     assert document["payload"] == payload
                     previous[sequence] = updates
 
-        await self.run_workers(start, [
-            *(writer() for _ in range(writer_count)),
-            *(reader() for _ in range(reader_count)),
-        ])
+        await self.run_workers(
+            start,
+            [
+                *(writer() for _ in range(writer_count)),
+                *(reader() for _ in range(reader_count)),
+            ],
+        )
         async with collection.find().batch_size(19) as cursor:
             documents = await cursor.to_list()
         assert len(documents) == document_count

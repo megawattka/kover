@@ -80,6 +80,7 @@ def get_context_by_id(
     Raises:
         ModuleNotFoundError: If the requested compression module
             is not available.
+
     """
     if compressor_id == ZLIB_COMPRESSOR_ID:
         return _ZlibContext(level=zlib_compression_level)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from elune import decode, encode
 from pydantic import TypeAdapter, ValidationError
@@ -17,12 +17,10 @@ from kover.geo import (
     MultiPolygon,
     Point,
     Polygon,
+    Position,  # ruff: ignore[typing-only-first-party-import]
     StrictWindingCRS,
 )
 from kover.schema import MongoDBSchemaGenerator
-
-if TYPE_CHECKING:
-    from kover.geo import Position
 
 RING: list[Position] = [(0.0, 0.0), (3.0, 6.0), (6.0, 1.0), (0.0, 0.0)]
 GEOMETRIES = [
@@ -46,11 +44,14 @@ def test_named_point_constructor_and_properties(
     altitude: float | None,
 ) -> None:
     point = Point.from_lon_lat(
-        longitude=37.6173, latitude=55.7558, altitude=altitude,
+        longitude=37.6173,
+        latitude=55.7558,
+        altitude=altitude,
     )
     expected = (
         (37.6173, 55.7558)
-        if altitude is None else (37.6173, 55.7558, altitude)
+        if altitude is None
+        else (37.6173, 55.7558, altitude)
     )
     assert point.coordinates == expected
     assert point.longitude == pytest.approx(37.6173)
@@ -63,17 +64,25 @@ def test_named_point_constructor_and_properties(
 @pytest.mark.parametrize(
     ("longitude", "latitude", "altitude"),
     [
-        (181, 0, None), (0, 91, None), (True, 0, None),
-        (float("nan"), 0, None), (0, float("inf"), None),
-        (0, 0, float("inf")), (0, 0, True),
+        (181, 0, None),
+        (0, 91, None),
+        (True, 0, None),
+        (float("nan"), 0, None),
+        (0, float("inf"), None),
+        (0, 0, float("inf")),
+        (0, 0, True),
     ],
 )
 def test_named_point_constructor_validates_coordinates(
-    longitude: float, latitude: float, altitude: float | None,
+    longitude: float,
+    latitude: float,
+    altitude: float | None,
 ) -> None:
     with pytest.raises(ValidationError):
         Point.from_lon_lat(
-            longitude=longitude, latitude=latitude, altitude=altitude,
+            longitude=longitude,
+            latitude=latitude,
+            altitude=altitude,
         )
 
 
@@ -83,7 +92,9 @@ def test_point_properties_follow_coordinate_assignment() -> None:
     assert (point.longitude, point.latitude, point.altitude) == (12, 34, 56)
     point.coordinates = (-12, -34)
     assert (point.longitude, point.latitude, point.altitude) == (
-        -12, -34, None,
+        -12,
+        -34,
+        None,
     )
 
 
@@ -121,9 +132,19 @@ def test_position_boundaries_and_altitude(
 @pytest.mark.parametrize(
     "coordinates",
     [
-        [], [1], [0, 0, 0, 0], [181, 0], [-181, 0], [0, 91],
-        [0, -91], [True, 0], ["1", 0], [None, 0],
-        [float("nan"), 0], [0, float("inf")], [0, 0, float("-inf")],
+        [],
+        [1],
+        [0, 0, 0, 0],
+        [181, 0],
+        [-181, 0],
+        [0, 91],
+        [0, -91],
+        [True, 0],
+        ["1", 0],
+        [None, 0],
+        [float("nan"), 0],
+        [0, float("inf")],
+        [0, 0, float("-inf")],
     ],
 )
 def test_invalid_positions(coordinates: list[object]) -> None:
@@ -154,15 +175,20 @@ def test_invalid_geometry_structure(payload: dict[str, Any]) -> None:
 
 
 def test_nested_collection_and_empty_multi_geometries() -> None:
-    geometry = GeometryCollection(geometries=[
-        GeometryCollection(geometries=[]),
-        MultiPoint(coordinates=[]),
-        MultiLineString(coordinates=[]),
-        MultiPolygon(coordinates=[]),
-    ])
-    assert TypeAdapter(Geometry).validate_json(
-        geometry.model_dump_json(),
-    ) == geometry
+    geometry = GeometryCollection(
+        geometries=[
+            GeometryCollection(geometries=[]),
+            MultiPoint(coordinates=[]),
+            MultiLineString(coordinates=[]),
+            MultiPolygon(coordinates=[]),
+        ],
+    )
+    assert (
+        TypeAdapter(Geometry).validate_json(
+            geometry.model_dump_json(),
+        )
+        == geometry
+    )
 
 
 def test_polygon_holes_and_winding_are_not_rewritten() -> None:
@@ -184,10 +210,12 @@ def test_strict_winding_crs() -> None:
     with pytest.raises(ValidationError, match="single-ring"):
         Polygon(coordinates=[RING, RING], crs=StrictWindingCRS())
     with pytest.raises(ValidationError):
-        Polygon.model_validate({
-            "coordinates": [RING],
-            "crs": {"type": "name", "properties": {"name": "EPSG:3857"}},
-        })
+        Polygon.model_validate(
+            {
+                "coordinates": [RING],
+                "crs": {"type": "name", "properties": {"name": "EPSG:3857"}},
+            },
+        )
     with pytest.raises(ValidationError):
         Point.model_validate({"coordinates": [0, 0], "crs": {}})
 
@@ -231,9 +259,11 @@ def test_geometry_union_document_and_recursive_schema() -> None:
     class Region(Document):
         shape: Geometry
 
-    region = Region.model_validate({
-        "shape": {"type": "Point", "coordinates": [12, 34]},
-    })
+    region = Region.model_validate(
+        {
+            "shape": {"type": "Point", "coordinates": [12, 34]},
+        },
+    )
     assert isinstance(region.shape, Point)
     assert Region.model_validate(decode(encode(region.model_dump()))) == region
     with pytest.raises(SchemaGenerationException, match="recursive"):
@@ -242,9 +272,18 @@ def test_geometry_union_document_and_recursive_schema() -> None:
 
 def test_ring_closure_includes_altitude() -> None:
     with pytest.raises(ValidationError, match="identical"):
-        Polygon.model_validate({"coordinates": [[
-            [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 0, 2],
-        ]]})
+        Polygon.model_validate(
+            {
+                "coordinates": [
+                    [
+                        [0, 0, 1],
+                        [1, 0, 1],
+                        [1, 1, 1],
+                        [0, 0, 2],
+                    ],
+                ],
+            },
+        )
 
 
 def test_assignment_validation_and_extra_fields() -> None:

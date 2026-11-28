@@ -25,7 +25,8 @@ async def main() -> None:
             await upload.write(b"World!")
 
         file, download = await fs.open_download_stream(
-            upload.file_id, chunk_size=1024,
+            upload.file_id,
+            chunk_size=1024,
         )
         async with download:
             async for chunk in download:

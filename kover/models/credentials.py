@@ -14,18 +14,15 @@ from ..configuration.environment import (
 
 
 class AuthCredentials(BaseModel):
-    """Stores authentication credentials for MongoDB.
-
-    Attributes:
-        username : The username for authentication.
-        password : The password for authentication.
-        auth_database : The database name to authenticate against
-            (default is "admin").
-    """
+    """Stores authentication credentials for MongoDB."""
 
     username: str
     password: str = Field(repr=False)
     auth_database: str = Field(default_factory=resolve_auth_db_from_env)
+    auth_mechanism: str | None = None
+    auth_mechanism_properties: dict[str, str | bool] = Field(
+        default_factory=dict,
+    )
 
     def md5_hash(self) -> bytes:
         """Returns md5 hashed string for MongoDB. Internal use."""

@@ -61,6 +61,7 @@ class CommandCodec:
 
         Raises:
             RuntimeError: if compressor is unknown.
+
         """
         if compressor not in {"zlib", "zstd", "snappy", None}:
             msg = f"Unknown compressor: {compressor}"
@@ -95,6 +96,7 @@ class CommandCodec:
         Returns:
             The complete wire message, including its standard header. The
             input command is not mutated.
+
         """
         document = {**command, "$db": database}  # order important
 
@@ -145,6 +147,7 @@ class CommandCodec:
 
         Raises:
             ValueError: if something went wrong.
+
         """
         if len(header) != _MESSAGE_HEADER.size:
             msg = "MongoDB message header must be exactly 16 bytes"
@@ -166,6 +169,7 @@ class CommandCodec:
 
         Raises:
             ValueError: if something went wrong.
+
         """
         if len(prefix) != MONGODB_MESSAGE_PREFIX_LEN:
             msg = "MongoDB message prefix must be exactly 4 bytes"
@@ -225,6 +229,7 @@ class CommandCodec:
                 response ID differs, or the OP_MSG body is unsupported.
 
         BSON decoding and decompression errors propagate to the caller.
+
         """
         document, message_id, more = self._decode(
             message,
@@ -252,6 +257,7 @@ class CommandCodec:
 
         Raises:
             ValueError: If framing, response correlation, or flags are invalid.
+
         """
         if len(message) < _MESSAGE_HEADER.size:
             msg = "MongoDB response is shorter than its header"

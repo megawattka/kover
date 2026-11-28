@@ -6,8 +6,8 @@ from typing import Any, NotRequired, TypedDict, Unpack
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .._utils import ExcludeIfNone  # ruff: ignore[typing-only-first-party-import]
-from .collation import Collation  # ruff: ignore[typing-only-first-party-import]
+from .._utils import ExcludeIfNone
+from .collation import Collation
 
 
 class _UpdateKwargs(TypedDict):
@@ -55,6 +55,7 @@ class Update(BaseModel):
 
         Returns:
             Serialized operation.
+
         """
         dumped = self.model_dump(
             by_alias=True,
@@ -99,6 +100,7 @@ class Delete(BaseModel):
 
         Returns:
             Serialized operation.
+
         """
         multi = self.limit != 1
         dumped = self.model_dump(

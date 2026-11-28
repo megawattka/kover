@@ -29,7 +29,7 @@ _MAX_BATCH_CHUNKS: Final = 64
 class GridFSUploadStream:
     """Write a GridFS file in bounded batches; publish it on close."""
 
-    def __init__(  # ruff: ignore[too-many-arguments] -- Explicit upload options.
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         files: Collection,
         chunks: Collection,
@@ -53,7 +53,8 @@ class GridFSUploadStream:
         self._metadata = dict(metadata or {})
         self._digest = sha1() if add_sha1 else None
         self._batch_limit = max(
-            1, min(_MAX_BATCH_CHUNKS, _BATCH_BUDGET // (chunk_size + 72)),
+            1,
+            min(_MAX_BATCH_CHUNKS, _BATCH_BUDGET // (chunk_size + 72)),
         )
         self._pending = bytearray()
         self._batch: list[Chunk] = []
@@ -88,6 +89,7 @@ class GridFSUploadStream:
 
         Raises:
             ValueError: The stream is already closed.
+
         """
         async with self._lock:
             if self._closed:
@@ -122,9 +124,13 @@ class GridFSUploadStream:
         if self._digest is not None:
             self._digest.update(data)
         self._length += len(data)
-        self._batch.append(Chunk(
-            files_id=self._file_id, n=self._next_n, data=Binary(data),
-        ))
+        self._batch.append(
+            Chunk(
+                files_id=self._file_id,
+                n=self._next_n,
+                data=Binary(data),
+            ),
+        )
         self._next_n += 1
         if len(self._batch) == self._batch_limit:
             await self._flush()
@@ -185,9 +191,12 @@ class GridFSUploadStream:
         if not self._closed:
             self._finish()
             if self._sent_chunks:
-                await self._chunks.delete(Delete(
-                    {"files_id": {"$eq": self._file_id}}, limit=0,
-                ))
+                await self._chunks.delete(
+                    Delete(
+                        {"files_id": {"$eq": self._file_id}},
+                        limit=0,
+                    ),
+                )
 
     async def _abort_after_error(self, error: BaseException) -> None:
         try:

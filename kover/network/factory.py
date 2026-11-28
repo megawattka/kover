@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class ConnectionFactory:
     """Initialize application or dedicated monitoring connections."""
 
-    def __init__(  # ruff: ignore[too-many-arguments] -- Independent connection setup components.
+    def __init__(  # ruff: ignore[too-many-arguments]
         self,
         *,
         tls: bool = False,
@@ -30,9 +30,17 @@ class ConnectionFactory:
         application: dict[str, Any] | None = None,
         credentials: AuthCredentials | None = None,
         codec_options: CodecOptions | None = None,
+        tls_allow_invalid_certificates: bool = False,
+        tls_allow_invalid_hostnames: bool = False,
+        tls_ca_file: str | None = None,
+        tls_certificate_key_file: str | None = None,
+        tls_certificate_key_file_password: str | None = None,
+        tls_insecure: bool = False,
+        socket_timeout: float | None = None,
     ) -> None:
         self._tls = tls
         self._loop = loop
+        self._credentials = credentials
         self._compression = list(compression or ())
         get_context_by_id(
             ZLIB_COMPRESSOR_ID,
@@ -42,8 +50,16 @@ class ConnectionFactory:
         self._application = (
             dict(application) if application is not None else None
         )
-        self._credentials = credentials
         self._codec_options = codec_options
+        self._tls_allow_invalid_certificates = tls_allow_invalid_certificates
+        self._tls_allow_invalid_hostnames = tls_allow_invalid_hostnames
+        self._tls_ca_file = tls_ca_file
+        self._tls_certificate_key_file = tls_certificate_key_file
+        self._tls_certificate_key_file_password = (
+            tls_certificate_key_file_password
+        )
+        self._tls_insecure = tls_insecure
+        self._socket_timeout = socket_timeout
 
     async def create(
         self,
@@ -71,6 +87,7 @@ class ConnectionFactory:
 
         Returns:
             A connection initialized with hello.
+
         """
         return await self._create(address, deadline, monitoring=True)
 
@@ -86,6 +103,15 @@ class ConnectionFactory:
             address.port,
             tls=self._tls,
             loop=self._loop,
+            socket_timeout=self._socket_timeout,
+            tls_allow_invalid_certificates=self._tls_allow_invalid_certificates,
+            tls_allow_invalid_hostnames=self._tls_allow_invalid_hostnames,
+            tls_ca_file=self._tls_ca_file,
+            tls_certificate_key_file=self._tls_certificate_key_file,
+            tls_certificate_key_file_password=(
+                self._tls_certificate_key_file_password
+            ),
+            tls_insecure=self._tls_insecure,
         )
         connection = Connection(
             address,

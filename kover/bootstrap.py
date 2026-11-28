@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from .topology.options import MonitoringMode
 
 
-async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles independent client components.
+async def _build_client(  # ruff: ignore[too-many-arguments]
     seeds: list[Address],
     *,
     options: DiscoveryOptions,
@@ -43,15 +43,35 @@ async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles indepe
     loop: asyncio.AbstractEventLoop | None,
     max_pool_size: int,
     codec_options: CodecOptions | None = None,
+    socket_timeout: float | None = None,
+    timeout: float | None = None,
+    min_pool_size: int = 0,
+    max_connecting: int = 2,
+    wait_queue_timeout: float | None = None,
+    max_idle_time: float | None = None,
+    tls_allow_invalid_certificates: bool = False,
+    tls_allow_invalid_hostnames: bool = False,
+    tls_insecure: bool = False,
+    tls_ca_file: str | None = None,
+    tls_certificate_key_file: str | None = None,
+    tls_certificate_key_file_password: str | None = None,
 ) -> Kover:
+    compression = list(compression) if compression is not None else None
     factory = ConnectionFactory(
         credentials=credentials,
         tls=tls,
-        compression=list(compression) if compression is not None else None,
+        loop=loop,
+        compression=compression,
         zlib_compression_level=zlib_compression_level,
         application=application,
-        loop=loop,
         codec_options=codec_options,
+        socket_timeout=socket_timeout,
+        tls_allow_invalid_certificates=tls_allow_invalid_certificates,
+        tls_allow_invalid_hostnames=tls_allow_invalid_hostnames,
+        tls_insecure=tls_insecure,
+        tls_ca_file=tls_ca_file,
+        tls_certificate_key_file=tls_certificate_key_file,
+        tls_certificate_key_file_password=tls_certificate_key_file_password,
     )
     discovery = ServerDiscovery(
         seeds,
@@ -60,8 +80,12 @@ async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles indepe
     )
     pools = PoolRegistry(
         factory,
+        min_pool_size=min_pool_size,
+        max_connecting=max_connecting,
+        wait_queue_timeout=wait_queue_timeout,
         max_pool_size=max_pool_size,
         connection_timeout=options.connect_timeout,
+        max_idle_time=max_idle_time,
     )
     # Keep the composition seam usable with mocked discovery components. The
     # concrete path always installs the live SDAM monitor.
@@ -79,6 +103,7 @@ async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles indepe
             default_preference=options.read_preference,
             monitor=monitor,
             pool_is_current=pools.is_current,
+            timeout=timeout,
         )
     else:
         selector = ServerSelector(discovery, options=options)
@@ -86,6 +111,7 @@ async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles indepe
             selector=selector,
             pools=pools,
             default_preference=options.read_preference,
+            timeout=timeout,
         )
     selected = False
     try:
@@ -99,7 +125,7 @@ async def _build_client(  # ruff: ignore[too-many-arguments] -- Assembles indepe
     return Kover(executor, write_concern=write_concern)
 
 
-async def make_client(  # ruff: ignore[too-many-arguments] -- Public connection options remain explicit and typed.
+async def make_client(  # ruff: ignore[too-many-arguments]
     host: str = "127.0.0.1",
     port: int = 27017,
     *,
@@ -119,6 +145,18 @@ async def make_client(  # ruff: ignore[too-many-arguments] -- Public connection 
     heartbeat_frequency: float = 10.0,
     server_monitoring_mode: MonitoringMode = "auto",
     max_pool_size: int = 100,
+    min_pool_size: int = 0,
+    max_connecting: int = 2,
+    wait_queue_timeout: float | None = None,
+    max_idle_time: float | None = None,
+    socket_timeout: float | None = None,
+    timeout: float | None = None,
+    tls_allow_invalid_certificates: bool = False,
+    tls_allow_invalid_hostnames: bool = False,
+    tls_insecure: bool = False,
+    tls_ca_file: str | None = None,
+    tls_certificate_key_file: str | None = None,
+    tls_certificate_key_file_password: str | None = None,
     write_concern: WriteConcern | None = None,
     codec_options: CodecOptions | None = None,
 ) -> Kover:
@@ -132,6 +170,7 @@ async def make_client(  # ruff: ignore[too-many-arguments] -- Public connection 
 
     Returns:
         A client ready to execute commands against the selected deployment.
+
     """
     return await _build_client(
         [Address(host=host, port=port)],
@@ -153,6 +192,18 @@ async def make_client(  # ruff: ignore[too-many-arguments] -- Public connection 
         application=application,
         loop=loop,
         max_pool_size=max_pool_size,
+        min_pool_size=min_pool_size,
+        max_connecting=max_connecting,
+        wait_queue_timeout=wait_queue_timeout,
+        max_idle_time=max_idle_time,
+        socket_timeout=socket_timeout,
+        timeout=timeout,
+        tls_allow_invalid_certificates=tls_allow_invalid_certificates,
+        tls_allow_invalid_hostnames=tls_allow_invalid_hostnames,
+        tls_insecure=tls_insecure,
+        tls_ca_file=tls_ca_file,
+        tls_certificate_key_file=tls_certificate_key_file,
+        tls_certificate_key_file_password=tls_certificate_key_file_password,
         codec_options=codec_options,
     )
 
@@ -169,6 +220,7 @@ async def from_uri(
 
     Raises:
         ValueError: If load-balanced mode is requested; it is not supported.
+
     """
     parsed = await parse_uri(uri)
     values = parsed.options
@@ -187,6 +239,29 @@ async def from_uri(
         }[raw_uuid_repr]
         codec_options = (codec_options or CodecOptions()).with_options(
             uuid_representation=uuid_repr,
+        )
+
+    credentials = parsed.credentials
+    if credentials is not None:
+        credentials = credentials.model_copy(
+            update={
+                "auth_mechanism": values.get("authMechanism"),
+                "auth_mechanism_properties": values.get(
+                    "authMechanismProperties",
+                    {},
+                ),
+            },
+        )
+    if values.get("authMechanism") not in {
+        None,
+        "DEFAULT",
+        "SCRAM-SHA-1",
+        "SCRAM-SHA-256",
+        "PLAIN",
+    }:
+        msg = f"unsupported authMechanism: {values['authMechanism']}"
+        raise ValueError(
+            msg,
         )
 
     return await _build_client(
@@ -218,7 +293,7 @@ async def from_uri(
             j=values.get("journal"),
             wtimeout=values.get("wTimeoutMS", 0),
         ),
-        credentials=parsed.credentials,
+        credentials=credentials,
         tls=values.get("tls", False),
         compression=values.get("compressors"),
         zlib_compression_level=values.get("zlibCompressionLevel", -1),
@@ -227,5 +302,25 @@ async def from_uri(
         ),
         loop=loop,
         max_pool_size=values.get("maxPoolSize", 100),
+        min_pool_size=values.get("minPoolSize", 0),
+        max_connecting=values.get("maxConnecting", 2),
+        wait_queue_timeout=values.get("waitQueueTimeoutMS"),
+        max_idle_time=values.get("maxIdleTimeMS"),
+        socket_timeout=values.get("socketTimeoutMS"),
+        timeout=values.get("timeoutMS"),
+        tls_allow_invalid_certificates=values.get(
+            "tlsAllowInvalidCertificates",
+            False,
+        ),
+        tls_allow_invalid_hostnames=values.get(
+            "tlsAllowInvalidHostnames",
+            False,
+        ),
+        tls_insecure=values.get("tlsInsecure", False),
+        tls_ca_file=values.get("tlsCAFile"),
+        tls_certificate_key_file=values.get("tlsCertificateKeyFile"),
+        tls_certificate_key_file_password=values.get(
+            "tlsCertificateKeyFilePassword",
+        ),
         codec_options=codec_options,
     )

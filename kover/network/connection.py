@@ -95,6 +95,7 @@ class Connection:
             NetworkError: If the connection is closed or the reply
                 is truncated.
             ProtocolError: If response framing or BSON is invalid.
+
         """
         if self._closed:
             msg = "connection is closed"
@@ -141,6 +142,7 @@ class Connection:
 
         Raises:
             NetworkError: If the socket closes before the reply is complete.
+
         """
         try:
             async with asyncio.timeout_at(deadline):
@@ -163,6 +165,7 @@ class Connection:
 
         Raises:
             ProtocolError: If the monitor response cannot be decoded.
+
         """
         if topology_version is None and self._stream_reply_to is None:
             return HelloResult.model_validate(
@@ -202,6 +205,7 @@ class Connection:
 
         Returns:
             The response frame and request ID used for correlation.
+
         """
         request_id = self._stream_reply_to
         async with asyncio.timeout_at(deadline):
@@ -227,6 +231,7 @@ class Connection:
 
         Returns:
             Reply from mongodb server.
+
         """
         await self._transport.send(request)
         return await self._receive_message()
@@ -239,6 +244,7 @@ class Connection:
 
         Raises:
             ProtocolError: If the response length is invalid.
+
         """
         prefix = await self._transport.receive(4)
         try:
@@ -262,6 +268,7 @@ class Connection:
 
         Returns:
             HelloResult model with server hello reply.
+
         """
         payload = get_hello_payload(compression, application)
         started = asyncio.get_running_loop().time()

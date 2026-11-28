@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 from elune import Int64
 import pytest
 
-from kover._utils import raw_decoder  # ruff: ignore[import-private-name]
+from kover._utils import raw_decoder
 from kover.client import Kover
 from kover.cursor import Cursor
 from kover.execution.executor import CommandExecutor
@@ -89,7 +89,10 @@ async def test_server_namespace_used_for_get_more_and_kill() -> None:
     cursor, client, selector, pools = setup_cursor(
         [
             batch(
-                10, [{"v": 1}], first=True, namespace="other.items.with.dots",
+                10,
+                [{"v": 1}],
+                first=True,
+                namespace="other.items.with.dots",
             ),
             batch(20, [{"v": 2}], namespace="other.items.with.dots"),
             {"ok": 1},

@@ -18,6 +18,7 @@ class Chunk(Document):
         files_id : The id of the file this chunk belongs to.
         n : The sequence number of the chunk (must be >= 0).
         data : The binary data stored in this chunk.
+
     """
 
     files_id: ObjectId = Field(alias="files_id")
@@ -34,6 +35,7 @@ class File(Document):
         filename : The name of the file.
         metadata : Additional metadata associated with the file.
         chunk_size : The size of each chunk in bytes.
+
     """
 
     length: int

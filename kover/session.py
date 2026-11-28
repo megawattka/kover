@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from elune import Int64
 
@@ -12,6 +12,8 @@ from .models.tx_state import TxnState
 if TYPE_CHECKING:
     from .client import Kover
     from .models.address import Address
+
+NO_SUCH_TRANSACTION: Final[int] = 251
 
 
 class Session:
@@ -54,6 +56,7 @@ class Session:
 
         Raises:
             ValueError: if session already pinned to another server.
+
         """
         if self._pinned_server is not None and self._pinned_server != address:
             msg = "session is already pinned to another server"
@@ -78,6 +81,7 @@ class Session:
 
         Raises:
             ValueError: if transaction already has been started.
+
         """
         if self.in_transaction or self._state is TxnState.COMMITTING:
             msg = "Session already has an active transaction"
@@ -99,6 +103,7 @@ class Session:
         Raises:
             ValueError: If the session has no active transaction.
             OperationFailure: Reraised from .request.
+
         """
         if self._state is TxnState.COMMITTED:
             return
@@ -146,6 +151,7 @@ class Session:
             ValueError: If the session has no active transaction.
             OperationFailure: If MongoDB rejects the abort with an error
                 other than NoSuchTransaction.
+
         """
         if self._state is TxnState.ABORTED:
             return
@@ -170,8 +176,7 @@ class Session:
             )
         except OperationFailure as exc:
             # A failed write may have already aborted the transaction.
-            # 251 corresponds to NoSuchTransaction
-            if exc.code != 251:  # ruff: ignore[magic-value-comparison]
+            if exc.code != NO_SUCH_TRANSACTION:
                 raise
 
         finally:
@@ -183,6 +188,7 @@ class Session:
 
         Returns:
             Whether this command starts the transaction.
+
         """
         document["lsid"] = self.document
         if self._state not in {

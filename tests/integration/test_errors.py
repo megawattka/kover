@@ -23,11 +23,14 @@ class ErrorIntegrationTests(MongoTestCase):
     async def test_unordered_insert_reports_partial_failure(self) -> None:
         collection = self.database.get_collection("items")
         with pytest.raises(OperationFailure) as caught:
-            await collection.insert_many([
-                {"_id": "duplicate"},
-                {"_id": "duplicate"},
-                {"_id": "after"},
-            ], ordered=False)
+            await collection.insert_many(
+                [
+                    {"_id": "duplicate"},
+                    {"_id": "duplicate"},
+                    {"_id": "after"},
+                ],
+                ordered=False,
+            )
 
         assert caught.value.code == 11000
         assert caught.value.details["n"] == 2
@@ -35,20 +38,28 @@ class ErrorIntegrationTests(MongoTestCase):
         assert await collection.find_one({"_id": "after"}) is not None
 
     async def test_validation_update_and_explicit_bypass(self) -> None:
-        collection = await self.database.create_collection("items", params={
-            "validator": {"$jsonSchema": {
-                "bsonType": "object",
-                "required": ["value"],
-                "properties": {"value": {"bsonType": "int"}},
-            }},
-            "validationLevel": "strict",
-            "validationAction": "error",
-        })
+        collection = await self.database.create_collection(
+            "items",
+            params={
+                "validator": {
+                    "$jsonSchema": {
+                        "bsonType": "object",
+                        "required": ["value"],
+                        "properties": {"value": {"bsonType": "int"}},
+                    },
+                },
+                "validationLevel": "strict",
+                "validationAction": "error",
+            },
+        )
         identifier = await collection.insert_one({"value": 1})
         with pytest.raises(OperationFailure) as caught:
-            await collection.update(Update(
-                {"_id": identifier}, {"$set": {"value": "invalid"}},
-            ))
+            await collection.update(
+                Update(
+                    {"_id": identifier},
+                    {"$set": {"value": "invalid"}},
+                ),
+            )
 
         assert caught.value.code == 121
         assert caught.value.err_info is not None
@@ -56,7 +67,8 @@ class ErrorIntegrationTests(MongoTestCase):
         assert stored is not None
         assert stored["value"] == 1
         bypassed = await collection.insert_one(
-            {"value": "invalid"}, bypass_document_validation=True,
+            {"value": "invalid"},
+            bypass_document_validation=True,
         )
         assert await collection.find_one({"_id": bypassed}) is not None
 
@@ -80,11 +92,13 @@ class ErrorIntegrationTests(MongoTestCase):
             for key in ("hosts", "passives", "arbiters")
         )
         with pytest.raises(OperationFailure) as caught:
-            await self.database.command({
-                "insert": collection.name,
-                "documents": [{"_id": "written"}],
-                "writeConcern": {"w": member_count + 1, "wtimeout": 100},
-            })
+            await self.database.command(
+                {
+                    "insert": collection.name,
+                    "documents": [{"_id": "written"}],
+                    "writeConcern": {"w": member_count + 1, "wtimeout": 100},
+                },
+            )
 
         error = caught.value
         assert error.details["ok"] == 1

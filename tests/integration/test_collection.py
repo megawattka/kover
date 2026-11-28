@@ -28,9 +28,17 @@ class CollectionIntegrationTests(MongoTestCase):
 
         assert converted == sample.model_dump()
         assert isinstance(await collection.find_one(), dict)
-        assert await collection.update(Update({"_id": document_id}, {
-            "$set": {"age": 21},
-        })) == 1
+        assert (
+            await collection.update(
+                Update(
+                    {"_id": document_id},
+                    {
+                        "$set": {"age": 21},
+                    },
+                ),
+            )
+            == 1
+        )
         updated = await collection.find_one({"_id": document_id}, cls=Sample)
         assert updated is not None
         assert updated.age == 21

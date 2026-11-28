@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import UserDict
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -44,7 +45,7 @@ class ExecutionResult(BaseModel):
     address: Address
 
 
-class CommandReply(dict[str, Any]):  # ruff: ignore[subclass-builtin]
+class CommandReply(UserDict[str, Any]):
     """Command response retaining its server address for cursor affinity."""
 
     def __init__(self, reply: dict[str, Any], address: Address) -> None:

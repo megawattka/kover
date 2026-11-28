@@ -1,4 +1,5 @@
 """Example of using Bulk Writes with Kover."""
+
 from __future__ import annotations
 
 import asyncio

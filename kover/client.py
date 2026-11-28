@@ -12,18 +12,18 @@ from ._utils import (
     raw_decoder,
 )
 from .cursor import Cursor
+from .database import Database
 from .models import BuildInfo, ReadConcern, WriteConcern
 from .session import Session
 
 if TYPE_CHECKING:
-    from .database import Database
     from .execution.protocols import ICommandExecutor
     from .models.address import Address
     from .models.read_preference import ReadPreference
     from .models.replica_set import ReplicaSetConfig
 
 
-@classrepr("_write_concern", "_executor")  # ruff: ignore[too-many-public-methods] -- Client facade exposes database operations.
+@classrepr("_write_concern", "_executor")  # ruff: ignore[too-many-public-methods]
 class Kover:
     """Expose database and administrative helpers through an executor.
 
@@ -55,14 +55,12 @@ class Kover:
     def get_database(self, name: str) -> Database:
         """Get a Database instance for the specified database name.
 
-        Parameters:
+        Parameters
             name : The name of the database to retrieve.
 
         Returns:
             An instance of the Database class for the given name.
         """
-        from .database import Database  # ruff: ignore[import-outside-top-level]
-
         return Database(name=name, client=self)
 
     def __getattr__(self, name: str) -> Database:
@@ -83,6 +81,7 @@ class Kover:
 
         Returns:
             The Kover client instance with the updated write concern.
+
         """
         self._write_concern = WriteConcern(
             w=w,
@@ -91,7 +90,7 @@ class Kover:
         )
         return self
 
-    async def command(  # ruff: ignore[too-many-arguments] -- Explicit per-command execution options.
+    async def command(  # ruff: ignore[too-many-arguments]
         self,
         doc: dict[str, Any],
         *,
@@ -114,6 +113,7 @@ class Kover:
         Raises:
             ValueError: If the session belongs to another client or a
                 transaction read requests a non-primary preference.
+
         """
         if session is not None and session.client is not self:
             msg = "Session belongs to a different client"
@@ -127,7 +127,8 @@ class Kover:
             read_preference=read_preference,
             server_address=server_address,
             write_concern=(
-                write_concern if write_concern is not None
+                write_concern
+                if write_concern is not None
                 else self._write_concern
             ),
         )
@@ -141,6 +142,7 @@ class Kover:
 
         Returns:
             Document, containing info about this operation.
+
         """
         database = self.get_database("admin")
         collection = database.get_collection("$cmd.bulkWrite")
@@ -154,11 +156,12 @@ class Kover:
     async def refresh_sessions(self, sessions: list[Session]) -> None:
         """Refresh the provided list of sessions.
 
-        Parameters:
+        Parameters
             sessions : A list of Session objects to be refreshed.
 
         Raises:
             ValueError: if session does not belong to ours.
+
         """
         for session in sessions:
             if session.client is not self:
@@ -171,11 +174,12 @@ class Kover:
     async def end_sessions(self, sessions: list[Session]) -> None:
         """End the provided list of sessions.
 
-        Parameters:
+        Parameters
             sessions : A list of Session objects to be ended.
 
         Raises:
             ValueError: if session does not belong to ours.
+
         """
         for session in sessions:
             if session.client is not self:
@@ -190,6 +194,7 @@ class Kover:
 
         Returns:
             An instance of the Session class representing the started session.
+
         """
         req = await self.command({"startSession": 1.0})
         return Session(document=req["id"], client=self)
@@ -199,6 +204,7 @@ class Kover:
 
         Returns:
             An instance of BuildInfo containing server build details.
+
         """
         request = await self.command({"buildInfo": 1.0})
         return BuildInfo.model_validate(request)
@@ -216,6 +222,7 @@ class Kover:
 
         Returns:
             A list containing the names of all databases.
+
         """
         command: dict[str, Any] = {
             "listDatabases": 1.0,
@@ -227,8 +234,10 @@ class Kover:
     async def drop_database(self, name: str) -> None:
         """Drop the specified database from the MongoDB server.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the database to drop.
+
         """
         await self.command({"dropDatabase": 1.0}, database=name)
 
@@ -240,15 +249,19 @@ class Kover:
     ) -> None:
         """Drop connections to the specified hosts.
 
-        Parameters:
+        Parameters
+        ----------
             hosts : A list of hostnames whose connections should be dropped.
             comment : Optional comment for the operation.
+
         """
-        document: dict[str, Any] = filter_non_null({
-            "dropConnections": 1.0,
-            "hostAndPort": hosts,
-            "comment": comment,
-        })
+        document: dict[str, Any] = filter_non_null(
+            {
+                "dropConnections": 1.0,
+                "hostAndPort": hosts,
+                "comment": comment,
+            },
+        )
         await self.command(document)
 
     # https://www.mongodb.com/docs/manual/reference/command/replSetInitiate/
@@ -258,9 +271,11 @@ class Kover:
     ) -> None:
         """Initiate a replica set with the provided configuration.
 
-        Parameters:
+        Parameters
+        ----------
             config : The configuration document for the replica set. If None,
                 default configuration is used.
+
         """
         document = maybe_to_dict(config) or {}
         await self.command({"replSetInitiate": document})
@@ -275,14 +290,18 @@ class Kover:
     ) -> None:
         """Perform Reconfiguration of a replica set.
 
-        Parameters:
+        Parameters
+        ----------
             config : The configuration document for the replica set.
+
         """
-        document: dict[str, Any] = filter_non_null({
-            "replSetReconfig": maybe_to_dict(config) or {},
-            "force": force,
-            "maxTimeMS": max_time_ms,
-        })
+        document: dict[str, Any] = filter_non_null(
+            {
+                "replSetReconfig": maybe_to_dict(config) or {},
+                "force": force,
+                "maxTimeMS": max_time_ms,
+            },
+        )
         await self.command(document)
 
     # https://www.mongodb.com/docs/manual/reference/command/replSetGetStatus/
@@ -291,6 +310,7 @@ class Kover:
 
         Returns:
             A JSON document containing the replica set status information.
+
         """
         return await self.command({"replSetGetStatus": 1.0})
 
@@ -299,22 +319,26 @@ class Kover:
         self,
         *,
         force: bool = False,
-        timeout: int | None = None,  # ruff: ignore[async-function-with-timeout]
+        timeout: int | None = None,
         comment: str | None = None,
     ) -> None:
         """Shut down the MongoDB server.
 
-        Parameters:
+        Parameters
+        ----------
             force : Whether to force the shutdown, by default False.
             timeout : Timeout in seconds before shutdown, by default None.
             comment : Optional comment for the shutdown command.
+
         """
-        command = filter_non_null({
-            "shutdown": 1.0,
-            "force": force,
-            "timeoutSecs": timeout,
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "shutdown": 1.0,
+                "force": force,
+                "timeoutSecs": timeout,
+                "comment": comment,
+            },
+        )
         await self.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/
@@ -323,6 +347,7 @@ class Kover:
 
         Returns:
             A list of command line arguments.
+
         """
         r = await self.command({"getCmdLineOpts": 1.0})
         return r["argv"]
@@ -334,17 +359,18 @@ class Kover:
     ) -> list[dict[str, Any]]:
         """Retrieve log entries from the MongoDB server.
 
-        Parameters:
+        Parameters
+        ----------
             parameter : The log type to retrieve,
                 defaults to "startupWarnings".
 
         Returns:
+        -------
             A list of log entries as JSON objects.
+
         """
         r = await self.command({"getLog": parameter})
-        return [
-            json.loads(info) for info in r["log"]
-        ]
+        return [json.loads(info) for info in r["log"]]
 
     # https://www.mongodb.com/docs/manual/reference/command/renameCollection/
     async def rename_collection(
@@ -357,70 +383,86 @@ class Kover:
     ) -> None:
         """Rename a collection in the MongoDB server.
 
-        Parameters:
+        Parameters
+        ----------
             target : The full name of the source collection to rename.
             new_name : The new name for the collection.
             drop_target : Whether to drop the target collection if it exists,
                 by default False.
             comment : Optional comment for the rename operation.
+
         """
-        command = filter_non_null({
-            "renameCollection": target,
-            "to": new_name,
-            "dropTarget": drop_target,
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "renameCollection": target,
+                "to": new_name,
+                "dropTarget": drop_target,
+                "comment": comment,
+            },
+        )
         await self.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/setUserWriteBlockMode/
     async def set_user_write_block_mode(self, *, param: bool) -> None:
         """Set the user write block mode on the MongoDB server.
 
-        Parameters:
+        Parameters
+        ----------
             param : Blocks writes on a cluster when set to true.
                 To enable writes on a cluster, set global: false.
+
         """
-        await self.command({
-            "setUserWriteBlockMode": 1.0,
-            "global": param,
-        })
+        await self.command(
+            {
+                "setUserWriteBlockMode": 1.0,
+                "global": param,
+            },
+        )
 
     # https://www.mongodb.com/docs/manual/reference/command/fsync/
     async def fsync(
         self,
         *,
-        timeout: int = 90000,  # ruff: ignore[async-function-with-timeout]
+        timeout: int = 90000,
         lock: bool = True,
         comment: str | None = None,
     ) -> None:
         """Flush all pending writes to disk and optionally lock the database.
 
-        Parameters:
+        Parameters
+        ----------
             timeout : Timeout in milliseconds for acquiring the
                 fsync lock, by default 90000.
             lock : Whether to lock the database after flushing,
                 by default True.
             comment : Optional comment for the fsync operation.
+
         """
-        command = filter_non_null({
-            "fsync": 1.0,
-            "fsyncLockAcquisitionTimeoutMillis": timeout,
-            "lock": lock,
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "fsync": 1.0,
+                "fsyncLockAcquisitionTimeoutMillis": timeout,
+                "lock": lock,
+                "comment": comment,
+            },
+        )
         await self.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/fsyncUnlock/
     async def fsync_unlock(self, comment: str | None = None) -> None:
         """Unlock the database after a previous fsync lock operation.
 
-        Parameters:
+        Parameters
+        ----------
             comment : Optional comment for the fsync unlock operation.
+
         """
-        command = filter_non_null({
-            "fsyncUnlock": 1.0,
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "fsyncUnlock": 1.0,
+                "comment": comment,
+            },
+        )
         await self.command(command)
 
     # https://www.mongodb.com/docs/manual/reference/command/getDefaultRWConcern
@@ -432,7 +474,8 @@ class Kover:
     ) -> tuple[ReadConcern, WriteConcern]:
         """Get the default read and write concern settings for the database.
 
-        Parameters:
+        Parameters
+        ----------
             in_memory : Set to true to return the in-memory cached copy
                 of the global default read or write concern settings.
                 The instance uses the in-memory copy when applying
@@ -442,13 +485,17 @@ class Kover:
             comment : Optional comment for the operation.
 
         Returns:
+        -------
             An instance of WriteConcern representing the default settings.
+
         """
-        command = filter_non_null({
-            "getDefaultRWConcern": 1.0,
-            "inMemory": in_memory,
-            "comment": comment,
-        })
+        command = filter_non_null(
+            {
+                "getDefaultRWConcern": 1.0,
+                "inMemory": in_memory,
+                "comment": comment,
+            },
+        )
         resp = await self.command(command)
         read_concern = ReadConcern(level=resp["defaultReadConcern"]["level"])
         write_concern = WriteConcern(w=resp["defaultWriteConcern"]["w"])
@@ -459,11 +506,14 @@ class Kover:
     async def get_parameter(self, name: str) -> object:
         """Get the value of a specific server parameter.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the server parameter to retrieve.
 
         Returns:
+        -------
             A Parameter itself.
+
         """
         resp = await self.command({"getParameter": 1.0, name: 1.0})
         return resp[name]
@@ -472,8 +522,10 @@ class Kover:
     async def set_parameter(self, name: str, value: object) -> None:
         """Set the server parameter at runtime.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the server parameter to set.
             value : The value of that parameter.
+
         """
         await self.command({"setParameter": 1.0, name: value})

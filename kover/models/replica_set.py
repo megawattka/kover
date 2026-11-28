@@ -63,6 +63,7 @@ class ReplicaSetConfig(BaseModel):
 
         Returns:
             The instance of default ReplicaSetConfig.
+
         """
         return cls(
             rs_name="rs0",
@@ -76,5 +77,6 @@ class ReplicaSetConfig(BaseModel):
 
         Returns:
             Serialized payload.
+
         """
         return self.model_dump()

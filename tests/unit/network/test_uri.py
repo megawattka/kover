@@ -44,7 +44,7 @@ async def test_percent_encoding_and_hidden_password() -> None:
         "?AUTHSOURCE=auth&AppName=worker+one",
     )
     assert parsed.username == "us@er"
-    assert parsed.password == "p:a$/?#[]@%+"  # ruff: ignore[hardcoded-password-string]
+    assert parsed.password == "p:a$/?#[]@%+"
     assert parsed.database == "café"
     assert parsed.options == {"authSource": "auth", "appname": "worker one"}
     assert parsed.credentials is not None
@@ -74,8 +74,11 @@ async def test_credentials_defaults(
 
 
 async def test_typed_options_and_units() -> None:
+    with pytest.raises(ValueError, match="retryWrites is not supported"):
+        await parse_uri("mongodb://host/?retryWrites=true")
+
     parsed = await parse_uri(
-        "mongodb://host/?SSL=true;RETRYWRITES=false;w=2;journal=true"
+        "mongodb://host/?SSL=true;w=2;journal=true"
         ";wTimeoutMS=125;connectTimeoutMS=2500;serverSelectionTimeoutMS=0"
         ";socketTimeoutMS=12.5;localThresholdMS=20;maxPoolSize=7;minPoolSize=2"
         ";compressors=zlib,zstd;readPreference=secondary"
@@ -84,7 +87,6 @@ async def test_typed_options_and_units() -> None:
     )
     assert parsed.options == {
         "tls": True,
-        "retryWrites": False,
         "w": 2,
         "journal": True,
         "wTimeoutMS": 125,

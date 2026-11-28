@@ -162,7 +162,7 @@ def _pairs(key: str, value: str) -> dict[str, str]:
     return result
 
 
-def _option(key: str, value: str) -> _OptionValue:  # ruff: ignore[too-many-return-statements, complex-structure, too-many-branches]
+def _option(key: str, value: str) -> _OptionValue:  # ruff: ignore[complex-structure, too-many-branches, too-many-return-statements]
     if key in _BOOLEANS:
         return _boolean(key, value)
 
@@ -254,6 +254,7 @@ def parse_options(query: str, *, txt: bool = False) -> dict[str, Any]:
 
     Raises:
         ValueError: If an option is unknown, duplicated, or malformed.
+
     """
     options: dict[str, Any] = {}
     if not query:
@@ -274,10 +275,13 @@ def parse_options(query: str, *, txt: bool = False) -> dict[str, Any]:
             msg = "Unknown MongoDB URI option"
             raise ValueError(msg)
 
+        if key in {"retryReads", "retryWrites"}:
+            msg = f"{key} is not supported"
+            raise ValueError(msg)
+
         if txt and key not in {"authSource", "replicaSet", "loadBalanced"}:
             msg = (
-                "TXT records may only set "
-                "authSource, replicaSet, loadBalanced"
+                "TXT records may only set authSource, replicaSet, loadBalanced"
             )
             raise ValueError(
                 msg,
@@ -306,6 +310,7 @@ def validate_options(
 
     Raises:
         ValueError: If options contradict each other or the seed list.
+
     """
     if options.get("directConnection") and (srv or node_count != 1):
         msg = "directConnection=true requires one non-SRV host"

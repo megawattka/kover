@@ -63,6 +63,7 @@ class ScramAuthenticator:
         Raises:
             RuntimeError: If the server does not complete the conversation.
             ValueError: If the mechanism or server proof is invalid.
+
         """
         if mechanism == "SCRAM-SHA-1":
             digest_name, digestmod = "sha1", hashlib.sha1

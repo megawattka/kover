@@ -81,10 +81,14 @@ async def test_factory_passes_codec_options_to_connection_codec() -> None:
         await factory.create(Address(host="db"))
     codec = constructor.call_args.kwargs["codec"]
     value = uuid4()
-    wire = codec.encode({
-        "insert": "items",
-        "uuid": value,
-    }, "shop", request_id=1)
+    wire = codec.encode(
+        {
+            "insert": "items",
+            "uuid": value,
+        },
+        "shop",
+        request_id=1,
+    )
     assert decode(wire[21:], codec_options=options)["uuid"] == value
 
 

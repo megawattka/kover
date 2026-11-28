@@ -14,7 +14,9 @@ def classrepr[T](*attributes: str) -> Callable[[type[T]], type[T]]:
     Returns:
         A decorator that adds a `__repr__` method to the class,
         which includes the specified attributes in the representation.
+
     """
+
     def inner(cls: type[T]) -> type[T]:
         def _gen_parts(obj: T) -> str:
             return ", ".join([f"{x}={getattr(obj, x)}" for x in attributes])
@@ -25,4 +27,5 @@ def classrepr[T](*attributes: str) -> Callable[[type[T]], type[T]]:
         cls.__repr__ = lambda self: f"{_cls_name(self)}({_gen_parts(self)})"
         cls.__str__ = cls.__repr__
         return cls
+
     return inner

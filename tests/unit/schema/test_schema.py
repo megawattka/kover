@@ -256,9 +256,7 @@ def test_nested_document_id_is_optional() -> None:
     assert isinstance(any_of, list)
 
     friend_object: dict[str, Any] = next(
-        branch
-        for branch in any_of
-        if "properties" in branch
+        branch for branch in any_of if "properties" in branch
     )
 
     friend_properties: dict[str, Any] = friend_object["properties"]
@@ -368,9 +366,7 @@ def test_nullable_nested_document_uses_any_of() -> None:
     assert len(any_of) == 2
 
     null_branches = [
-        branch
-        for branch in any_of
-        if branch.get("bsonType") == "null"
+        branch for branch in any_of if branch.get("bsonType") == "null"
     ]
 
     assert len(null_branches) == 1

@@ -83,7 +83,8 @@ class GridFSIntegrationTests(MongoTestCase):
 
         for size in (1, 3, stored_size, 8, len(data), len(data) + 1):
             file, download = await fs.open_download_stream(
-                file_id, chunk_size=size,
+                file_id,
+                chunk_size=size,
             )
             assert file.chunk_size == stored_size
             async with download:
@@ -101,7 +102,9 @@ class GridFSIntegrationTests(MongoTestCase):
     async def test_resized_download_still_checks_sha1(self) -> None:
         fs = await GridFS(self.database).indexed()
         file_id = await fs.put(
-            b"abcdef", chunk_size=3, metadata={"sha1": "invalid"},
+            b"abcdef",
+            chunk_size=3,
+            metadata={"sha1": "invalid"},
         )
         _, download = await fs.open_download_stream(file_id, chunk_size=2)
         async with download:

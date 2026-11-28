@@ -66,6 +66,7 @@ class Topology:
 
         Returns:
             Whether the observation was accepted.
+
         """
         key = _key(description.address)
         previous = self.servers.get(key)
@@ -224,6 +225,7 @@ class Topology:
 
         Returns:
             A description classified as unavailable.
+
         """
         return previous.model_copy(
             update={"unavailable": True, "last_error": error},

@@ -10,11 +10,24 @@ _READ_COMMANDS: Final[frozenset[str]] = frozenset(
 _CURSOR_COMMANDS: Final[frozenset[str]] = frozenset(
     {"getMore", "killCursors"},
 )
-_WRITE_CONCERN_COMMANDS: Final[frozenset[str]] = frozenset({
-    "bulkWrite", "collMod", "create", "createIndexes", "delete", "drop",
-    "dropAllUsersFromDatabase", "dropDatabase", "dropIndexes", "dropUser",
-    "findAndModify", "insert", "renameCollection", "update",
-})
+_WRITE_CONCERN_COMMANDS: Final[frozenset[str]] = frozenset(
+    {
+        "bulkWrite",
+        "collMod",
+        "create",
+        "createIndexes",
+        "delete",
+        "drop",
+        "dropAllUsersFromDatabase",
+        "dropDatabase",
+        "dropIndexes",
+        "dropUser",
+        "findAndModify",
+        "insert",
+        "renameCollection",
+        "update",
+    },
+)
 
 
 def supports_write_concern(command: dict[str, Any]) -> bool:
@@ -27,6 +40,7 @@ def command_name(command: dict[str, Any]) -> str:
 
     Returns:
         The command name.
+
     """
     return next(iter(command), "")
 
@@ -36,6 +50,7 @@ def is_cursor_command(command: dict[str, Any]) -> bool:
 
     Returns:
         ``True`` for ``getMore`` and ``killCursors``.
+
     """
     return command_name(command) in _CURSOR_COMMANDS
 
@@ -45,6 +60,7 @@ def is_read_command(command: dict[str, Any]) -> bool:
 
     Returns:
         ``True`` when the command may be routed to a secondary.
+
     """
     name = command_name(command)
     if name == "explain":

@@ -32,7 +32,8 @@ class Index(BaseModel):
     """Represents a MongoDB index document."""
 
     def __init__(
-        self, name: str,
+        self,
+        name: str,
         key: dict[str, IndexType | IndexDirection],
         **kwargs: Unpack[_IndexKwargs],
     ) -> None:

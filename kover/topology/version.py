@@ -25,6 +25,7 @@ class TopologyVersion(BaseModel):
 
         Returns:
             A negative, zero, or positive comparison result.
+
         """
         if previous is None or self.process_id != previous.process_id:
             return 1

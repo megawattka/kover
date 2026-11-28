@@ -22,20 +22,26 @@ log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 
-class UserType(Enum):  # ruff: ignore[undocumented-public-class]
+class UserType(Enum):
+    """Role of a user."""
+
     ADMIN = "ADMIN"
     USER = "USER"
     CREATOR = "CREATOR"
 
 
-class Friend(Document):  # ruff: ignore[undocumented-public-class]
+class Friend(Document):
+    """User's friend."""
+
     name: str
     age: Annotated[int, Field(ge=18)]  # minimum age is 18.
 
 
 # Field names are stored unchanged unless an explicit alias is declared.
 # For example, Field(alias="userType") would store user_type as "userType".
-class User(Document):  # ruff: ignore[undocumented-public-class]
+class User(Document):
+    """User model itself."""
+
     name: Annotated[str, Field(description="must be a string")]
     age: Annotated[
         int,
@@ -53,6 +59,7 @@ async def main() -> None:
 
     Raises:
         OperationFailure: If insertion fails for an unexpected reason.
+
     """
     credentials = AuthCredentials.from_environ()
     client = await make_client(credentials=credentials)

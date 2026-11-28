@@ -17,10 +17,12 @@ from pydantic import (
 )
 
 type Longitude = Annotated[
-    StrictFloat, Field(ge=-180, le=180, allow_inf_nan=False),
+    StrictFloat,
+    Field(ge=-180, le=180, allow_inf_nan=False),
 ]
 type Latitude = Annotated[
-    StrictFloat, Field(ge=-90, le=90, allow_inf_nan=False),
+    StrictFloat,
+    Field(ge=-90, le=90, allow_inf_nan=False),
 ]
 type Altitude = Annotated[StrictFloat, Field(allow_inf_nan=False)]
 type Position = (
@@ -38,6 +40,7 @@ def _closed_ring(value: list[Position]) -> list[Position]:
 
     Raises:
         ValueError: If the first and last positions differ.
+
     """
     if value[0] != value[-1]:
         msg = "a linear ring must have identical first and last positions"
@@ -46,10 +49,13 @@ def _closed_ring(value: list[Position]) -> list[Position]:
 
 
 type LinearRing = Annotated[
-    list[Position], Field(min_length=4), AfterValidator(_closed_ring),
+    list[Position],
+    Field(min_length=4),
+    AfterValidator(_closed_ring),
 ]
 type PolygonCoordinates = Annotated[
-    list[LinearRing], Field(min_length=1),
+    list[LinearRing],
+    Field(min_length=1),
 ]
 
 
@@ -86,6 +92,7 @@ class Point(_Geometry):
 
         Returns:
             A point with longitude first and optional altitude last.
+
         """
         coordinates: Position = (
             (longitude, latitude)
@@ -148,7 +155,8 @@ class Polygon(_Geometry):
     type: Literal["Polygon"] = "Polygon"
     coordinates: PolygonCoordinates
     crs: StrictWindingCRS | None = Field(
-        default=None, exclude_if=lambda value: value is None,
+        default=None,
+        exclude_if=lambda value: value is None,
     )
 
     @model_validator(mode="after")
@@ -160,6 +168,7 @@ class Polygon(_Geometry):
 
         Raises:
             ValueError: If strict winding is combined with interior rings.
+
         """
         if self.crs is not None and len(self.coordinates) != 1:
             msg = "strict-winding CRS requires a single-ring polygon"

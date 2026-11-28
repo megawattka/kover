@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime  # ruff: ignore[typing-only-standard-library-import]
 from typing import Any
 
-from elune import ObjectId  # ruff: ignore[typing-only-third-party-import] -- Pydantic resolves this type at runtime.
+from elune import ObjectId  # ruff: ignore[typing-only-third-party-import]
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from ..topology.version import TopologyVersion  # ruff: ignore[typing-only-first-party-import]
@@ -63,6 +63,7 @@ class HelloResult(BaseModel):
 
         Returns:
             The selected mechanism, or ``None`` when unsupported.
+
         """
         if "SCRAM-SHA-256" in self.sasl_supported_mechs:
             return "SCRAM-SHA-256"

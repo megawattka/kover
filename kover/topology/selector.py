@@ -107,6 +107,7 @@ def eligible_servers(
 
     Returns:
         list of ServerDescription.
+
     """
     members = list(servers)
     primary = next(
@@ -212,6 +213,7 @@ class ServerSelector(IServerSelector):
 
         Raises:
             ServerSelectionError: if description cannot be retrieved.
+
         """
         try:
             return self._state.get(address)
@@ -237,6 +239,7 @@ class ServerSelector(IServerSelector):
 
         Raises:
             ServerSelectionError: if description cannot be retrieved.
+
         """
         preference = preference or self._options.read_preference
         if self._monitor is not None:
@@ -327,6 +330,7 @@ class ServerSelector(IServerSelector):
 
         Raises:
             ServerSelectionError: If no server discovered before the deadline.
+
         """
         if self.descriptions:
             return self.descriptions[0].address
@@ -375,6 +379,7 @@ class ServerSelector(IServerSelector):
 
         Raises:
             TimeoutError: if deadline occur.
+
         """
         loop = asyncio.get_running_loop()
         assert self._discovery is not None

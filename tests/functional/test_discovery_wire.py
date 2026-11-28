@@ -57,7 +57,7 @@ async def read_command(
         "nearest",
     ],
 )
-async def test_wire_discovery_follows_replica_members(mode: str) -> None:  # ruff: ignore[complex-structure, too-many-statements]
+async def test_wire_discovery_follows_replica_members(mode: str) -> None:
     commands: dict[str, list[dict[str, Any]]] = {
         "secondary": [],
         "primary": [],
@@ -75,7 +75,7 @@ async def test_wire_discovery_follows_replica_members(mode: str) -> None:  # ruf
         task = asyncio.current_task()
         if task is not None:
             tasks.add(task)
-        try:  # ruff: ignore[too-many-statements-in-try-clause]
+        try:
             while True:
                 request_id, command = await read_command(reader)
                 commands[role].append(command)

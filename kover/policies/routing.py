@@ -27,6 +27,7 @@ def effective_read_preference(
 
     Raises:
         ValueError: If a transaction requests a non-primary read preference.
+
     """
     transactional = session is not None and (
         session.in_transaction or session.state is TxnState.COMMITTING
@@ -40,7 +41,7 @@ def effective_read_preference(
     )
 
 
-def apply_rp_metadata(  # ruff: ignore[too-many-arguments] -- Independent read preference metadata inputs.
+def apply_rp_metadata(  # ruff: ignore[too-many-arguments]
     command: dict[str, Any],
     *,
     address: Address,
@@ -53,6 +54,7 @@ def apply_rp_metadata(  # ruff: ignore[too-many-arguments] -- Independent read p
 
     Returns:
         A copied command and the preference used to prepare it.
+
     """
     result = command.copy()
     result.pop("$readPreference", None)
@@ -76,7 +78,7 @@ def apply_rp_metadata(  # ruff: ignore[too-many-arguments] -- Independent read p
     return result, effective
 
 
-async def resolve_address(  # ruff: ignore[too-many-arguments] -- Independent routing and session inputs.
+async def resolve_address(  # ruff: ignore[too-many-arguments]
     command: dict[str, Any],
     *,
     selector: IServerSelector,
@@ -92,6 +94,7 @@ async def resolve_address(  # ruff: ignore[too-many-arguments] -- Independent ro
 
     Raises:
         ValueError: If a cursor command has no server affinity address.
+
     """
     name = next(iter(command), "")
     if name in {"getMore", "killCursors"}:

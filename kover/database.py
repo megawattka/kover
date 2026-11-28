@@ -26,6 +26,7 @@ class Database:
     Attributes:
         name : The name of the database.
         client : The client instance used to communicate with the database.
+
     """
 
     def __init__(self, name: str, client: Kover) -> None:
@@ -35,11 +36,14 @@ class Database:
     def get_collection(self, name: str) -> Collection:
         """Returns a collection object by name.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the collection to retrieve.
 
         Returns:
+        -------
             The collection object corresponding to the given name.
+
         """
         return Collection(name=name, database=self)
 
@@ -56,7 +60,8 @@ class Database:
     ) -> list[Collection]:
         """Lists collections in the database.
 
-        Parameters:
+        Parameters
+        ----------
             filter_ : A filter to apply to the collections.
             name_only : If True, only collection names are returned.
             authorized_collections : If True, only authorized
@@ -64,8 +69,10 @@ class Database:
             comment : Optional comment for the operation.
 
         Returns:
+        -------
             A list of Collection objects or collection names
                 if name_only is True.
+
         """
         command = filter_non_null(
             {
@@ -101,12 +108,15 @@ class Database:
     ) -> Collection:
         """Creates a new collection in the database.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the collection to create.
             params : Additional parameters for collection creation.
 
         Returns:
+        -------
             The created collection object.
+
         """
         await self.command(
             {
@@ -124,14 +134,16 @@ class Database:
         """Drops a collection by name.
 
         Parameters
+        ----------
             name : The name of the collection to drop.
             comment : Optional comment for the operation.
+
         """
         command = filter_non_null({"drop": name, "comment": comment})
         await self.command(command)
 
     # https://gist.github.com/xandout/61d25df23a77236ab28236650f84ce6b
-    async def create_user(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB user administration options.
+    async def create_user(  # ruff: ignore[too-many-arguments]
         self,
         name: str,
         password: str,
@@ -155,6 +167,7 @@ class Database:
 
         Raises:
             ValueError : If user roles are not specified.
+
         """
         if mechanisms is None:
             mechanisms = ["SCRAM-SHA-1", "SCRAM-SHA-256"]
@@ -181,9 +194,13 @@ class Database:
         )
         await self.command(command)
 
-    async def users_info(  # ruff: ignore[too-many-arguments] -- Mirrors MongoDB user query options.
+    async def users_info(  # ruff: ignore[too-many-arguments]
         self,
-        query: str | dict[str, Any] | list[dict[str, Any]] | float | None = None,  # ruff: ignore[line-too-long]
+        query: str
+        | dict[str, Any]
+        | list[dict[str, Any]]
+        | float
+        | None = None,
         *,
         show_credentials: bool = False,
         show_custom_data: bool = False,
@@ -194,7 +211,8 @@ class Database:
     ) -> list[User]:
         """Retrieves information about users in the database.
 
-        Parameters:
+        Parameters
+        ----------
             query : Query to filter users; can be a username,
                 a query document, or a list of query documents.
             show_credentials : Whether to include user
@@ -208,7 +226,9 @@ class Database:
             comment : Optional comment for the operation.
 
         Returns:
+        -------
             A list of User objects matching the query.
+
         """
         if query is None:
             query = 1.0
@@ -234,9 +254,11 @@ class Database:
     ) -> None:
         """Drops a user from the database.
 
-        Parameters:
+        Parameters
+        ----------
             name : The name of the user to drop.
             comment : Optional comment for the operation.
+
         """
         command = filter_non_null(
             {
@@ -253,12 +275,15 @@ class Database:
     ) -> int:
         """Drops all users from the database.
 
-        Parameters:
+        Parameters
+        ----------
             write_concern : Optional write concern for the operation.
             comment : Optional comment for the operation.
 
         Returns:
+        -------
             The number of users dropped.
+
         """
         command = filter_non_null(
             {
@@ -277,9 +302,11 @@ class Database:
     ) -> None:
         """Grants roles to a user in the database.
 
-        Parameters:
+        Parameters
+        ----------
             username : The name of the user to grant roles to.
             roles : A list of roles or role documents to assign to the user.
+
         """
         await self.command(
             {
@@ -288,7 +315,7 @@ class Database:
             },
         )
 
-    async def command(  # ruff: ignore[too-many-arguments] -- Explicit per-command execution options.
+    async def command(  # ruff: ignore[too-many-arguments]
         self,
         doc: dict[str, Any],
         /,
@@ -301,7 +328,8 @@ class Database:
     ) -> dict[str, Any]:
         """Sends a command to the database.
 
-        Parameters:
+        Parameters
+        ----------
             doc : The command document to send.
             session : An optional logical session.
             write_concern : Optional write concern override for the operation.
@@ -314,6 +342,7 @@ class Database:
 
         Raises:
             ValueError: if clients are different
+
         """
         if session is not None and session.client is not self.client:
             msg = "Session belongs to a different client"
@@ -335,6 +364,7 @@ class Database:
 
         Returns:
             True if the database responds successfully.
+
         """
         r = await self.command({"ping": 1.0})
         return r["ok"] == 1
