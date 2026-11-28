@@ -1,13 +1,8 @@
-from typing import TYPE_CHECKING
-
 import pytest
 
 from kover import Document, Index, IndexType, OperationFailure
-from kover.geo import GeometryCollection, Point, Polygon
+from kover.geo import Geometry, GeometryCollection, Point, Polygon  # ruff: ignore[typing-only-first-party-import]
 from tests.integration.base import MongoTestCase
-
-if TYPE_CHECKING:
-    from kover.geo import Geometry
 
 
 class Place(Document):
@@ -18,7 +13,7 @@ class Place(Document):
 class GeoIntegrationTests(MongoTestCase):
     async def test_all_geometry_types_can_be_indexed_and_loaded(self) -> None:
         class Shape(Document):
-            geometry: "Geometry"
+            geometry: Geometry
 
         shapes = await self.database.create_collection("shapes")
         await shapes.create_indexes(
