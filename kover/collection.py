@@ -90,7 +90,6 @@ class Collection:
         """Modify collection settings using the collMod command.
 
         Parameters
-        ----------
             params : Dictionary of parameters to pass to the collMod command.
 
         """
@@ -110,7 +109,6 @@ class Collection:
         """Set a validator for the collection.
 
         Parameters
-        ----------
             validator : The validation rules to apply
                 to documents in the collection.
             level : The validation level to use (default is MODERATE).
@@ -138,7 +136,6 @@ class Collection:
         """Insert one document into the collection.
 
         Parameters
-        ----------
             document : The document itself.
             ordered : Whether the inserts should be
                 processed in order (default is True).
@@ -150,7 +147,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The boolean value that indicates document insertion.
 
         """
@@ -179,7 +175,6 @@ class Collection:
         """Insert many documents at once into the collection.
 
         Parameters
-        ----------
             documents : sequence of documents.
             ordered : Whether the inserts should be
                 processedin order (default is True).
@@ -191,7 +186,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The amount of documents that were successfully inserted.
 
         """
@@ -228,7 +222,6 @@ class Collection:
         """Update documents in the collection.
 
         Parameters
-        ----------
             updates : One or more Update objects specifying
                 the update criteria and modifications.
             ordered : Whether the updates should
@@ -242,7 +235,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The number of documents updated.
 
         """
@@ -278,7 +270,6 @@ class Collection:
         """Delete documents from the collection.
 
         Parameters
-        ----------
             deletes : One or more Delete objects
                 specifying the deletion criteria.
             comment : A comment to attach to the operation.
@@ -290,7 +281,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The number of documents deleted.
 
         """
@@ -350,13 +340,11 @@ class Collection:
         """Find a single document in the collection matching the filter.
 
         Parameters
-        ----------
             filter_ : The filter criteria for selecting the document.
             cls : The class to deserialize the document into.
             session : The logical session for the operation.
 
         Returns:
-        -------
             The first matching document or None if no document matches.
 
         """
@@ -407,13 +395,11 @@ class Collection:
         """Find documents in the collection matching the filter.
 
         Parameters
-        ----------
             filter_ : The filter criteria for selecting documents.
             cls : The class to deserialize the documents into.
             session : The logical session for the operation.
 
         Returns:
-        -------
             A cursor for iterating over the matching documents.
 
         """
@@ -458,7 +444,6 @@ class Collection:
         """Create a cursor for an aggregation pipeline on the collection.
 
         Parameters
-        ----------
             pipeline : The aggregation pipeline stages.
             explain : Whether to return information on
                 the execution of the pipeline.
@@ -476,7 +461,6 @@ class Collection:
             session : The logical session.
 
         Returns:
-        -------
             A cursor for iterating over the aggregation results.
 
         """
@@ -519,7 +503,6 @@ class Collection:
         """Return a list of distinct values for the specified key.
 
         Parameters
-        ----------
             key : The field for which to return distinct values.
             query : A query that specifies the documents from
                 which to retrieve distinct values.
@@ -530,7 +513,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The list of distinct values for the specified key.
 
         """
@@ -569,7 +551,6 @@ class Collection:
         """Count the number of documents in the collection matching the query.
 
         Parameters
-        ----------
             query : The filter criteria for selecting documents.
             limit : The maximum number of documents to count.
             skip : The number of documents to skip before counting.
@@ -581,7 +562,6 @@ class Collection:
             session : The logical session for the operation.
 
         Returns:
-        -------
             The number of documents matching the query.
 
         """
@@ -713,7 +693,6 @@ class Collection:
         """Drop one or more indexes from the collection.
 
         Parameters
-        ----------
             indexes : The name(s) of the index(es) to drop.
                 If None and drop_all is True, all indexes are dropped.
             drop_all : If True and indexes is None,

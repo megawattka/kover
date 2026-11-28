@@ -37,11 +37,9 @@ class Database:
         """Returns a collection object by name.
 
         Parameters
-        ----------
             name : The name of the collection to retrieve.
 
         Returns:
-        -------
             The collection object corresponding to the given name.
 
         """
@@ -61,7 +59,6 @@ class Database:
         """Lists collections in the database.
 
         Parameters
-        ----------
             filter_ : A filter to apply to the collections.
             name_only : If True, only collection names are returned.
             authorized_collections : If True, only authorized
@@ -69,7 +66,6 @@ class Database:
             comment : Optional comment for the operation.
 
         Returns:
-        -------
             A list of Collection objects or collection names
                 if name_only is True.
 
@@ -109,12 +105,10 @@ class Database:
         """Creates a new collection in the database.
 
         Parameters
-        ----------
             name : The name of the collection to create.
             params : Additional parameters for collection creation.
 
         Returns:
-        -------
             The created collection object.
 
         """
@@ -134,7 +128,6 @@ class Database:
         """Drops a collection by name.
 
         Parameters
-        ----------
             name : The name of the collection to drop.
             comment : Optional comment for the operation.
 
@@ -212,7 +205,6 @@ class Database:
         """Retrieves information about users in the database.
 
         Parameters
-        ----------
             query : Query to filter users; can be a username,
                 a query document, or a list of query documents.
             show_credentials : Whether to include user
@@ -226,7 +218,6 @@ class Database:
             comment : Optional comment for the operation.
 
         Returns:
-        -------
             A list of User objects matching the query.
 
         """
@@ -255,7 +246,6 @@ class Database:
         """Drops a user from the database.
 
         Parameters
-        ----------
             name : The name of the user to drop.
             comment : Optional comment for the operation.
 
@@ -276,12 +266,10 @@ class Database:
         """Drops all users from the database.
 
         Parameters
-        ----------
             write_concern : Optional write concern for the operation.
             comment : Optional comment for the operation.
 
         Returns:
-        -------
             The number of users dropped.
 
         """
@@ -303,7 +291,6 @@ class Database:
         """Grants roles to a user in the database.
 
         Parameters
-        ----------
             username : The name of the user to grant roles to.
             roles : A list of roles or role documents to assign to the user.
 
@@ -329,7 +316,6 @@ class Database:
         """Sends a command to the database.
 
         Parameters
-        ----------
             doc : The command document to send.
             session : An optional logical session.
             write_concern : Optional write concern override for the operation.

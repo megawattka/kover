@@ -94,7 +94,6 @@ class GridFS:
         async sources are not closed. Local file reads run in a worker thread.
 
         Parameters
-        ----------
             data : Bytes, text, a path, a file, or an async iterable of bytes.
             filename : The name of the file, defaults to None.
             encoding : Encoding to use if data is a string,
@@ -106,7 +105,6 @@ class GridFS:
             metadata : Additional metadata to store with the file.
 
         Returns:
-        -------
             The ObjectId of the stored file.
 
         """
@@ -136,13 +134,11 @@ class GridFS:
         """Retrieve the whole file by ID (raises if the file is missing).
 
         Parameters
-        ----------
             file_id : The unique identifier of the file to retrieve.
             check_sha1 : Whether to verify the SHA1 hash of the file data,
                 defaults to True.
 
         Returns:
-        -------
             The File object and its binary data.
 
         """
@@ -266,11 +262,9 @@ class GridFS:
         """Delete a file and its associated chunks from GridFS by file ID.
 
         Parameters
-        ----------
             file_id : The unique identifier of the file to delete.
 
         Returns:
-        -------
             True if the file was deleted, False otherwise.
 
         """
@@ -306,11 +300,9 @@ class GridFS:
         """Check if a file exists in GridFS by its ObjectId.
 
         Parameters
-        ----------
             file_id : The unique identifier of the file to check.
 
         Returns:
-        -------
             True if the file exists, False otherwise.
 
         """

@@ -235,7 +235,6 @@ class Kover:
         """Drop the specified database from the MongoDB server.
 
         Parameters
-        ----------
             name : The name of the database to drop.
 
         """
@@ -250,7 +249,6 @@ class Kover:
         """Drop connections to the specified hosts.
 
         Parameters
-        ----------
             hosts : A list of hostnames whose connections should be dropped.
             comment : Optional comment for the operation.
 
@@ -272,7 +270,6 @@ class Kover:
         """Initiate a replica set with the provided configuration.
 
         Parameters
-        ----------
             config : The configuration document for the replica set. If None,
                 default configuration is used.
 
@@ -291,7 +288,6 @@ class Kover:
         """Perform Reconfiguration of a replica set.
 
         Parameters
-        ----------
             config : The configuration document for the replica set.
 
         """
@@ -325,7 +321,6 @@ class Kover:
         """Shut down the MongoDB server.
 
         Parameters
-        ----------
             force : Whether to force the shutdown, by default False.
             timeout : Timeout in seconds before shutdown, by default None.
             comment : Optional comment for the shutdown command.
@@ -360,12 +355,10 @@ class Kover:
         """Retrieve log entries from the MongoDB server.
 
         Parameters
-        ----------
             parameter : The log type to retrieve,
                 defaults to "startupWarnings".
 
         Returns:
-        -------
             A list of log entries as JSON objects.
 
         """
@@ -384,7 +377,6 @@ class Kover:
         """Rename a collection in the MongoDB server.
 
         Parameters
-        ----------
             target : The full name of the source collection to rename.
             new_name : The new name for the collection.
             drop_target : Whether to drop the target collection if it exists,
@@ -407,7 +399,6 @@ class Kover:
         """Set the user write block mode on the MongoDB server.
 
         Parameters
-        ----------
             param : Blocks writes on a cluster when set to true.
                 To enable writes on a cluster, set global: false.
 
@@ -430,7 +421,6 @@ class Kover:
         """Flush all pending writes to disk and optionally lock the database.
 
         Parameters
-        ----------
             timeout : Timeout in milliseconds for acquiring the
                 fsync lock, by default 90000.
             lock : Whether to lock the database after flushing,
@@ -453,7 +443,6 @@ class Kover:
         """Unlock the database after a previous fsync lock operation.
 
         Parameters
-        ----------
             comment : Optional comment for the fsync unlock operation.
 
         """
@@ -475,7 +464,6 @@ class Kover:
         """Get the default read and write concern settings for the database.
 
         Parameters
-        ----------
             in_memory : Set to true to return the in-memory cached copy
                 of the global default read or write concern settings.
                 The instance uses the in-memory copy when applying
@@ -485,7 +473,6 @@ class Kover:
             comment : Optional comment for the operation.
 
         Returns:
-        -------
             An instance of WriteConcern representing the default settings.
 
         """
@@ -507,11 +494,9 @@ class Kover:
         """Get the value of a specific server parameter.
 
         Parameters
-        ----------
             name : The name of the server parameter to retrieve.
 
         Returns:
-        -------
             A Parameter itself.
 
         """
@@ -523,7 +508,6 @@ class Kover:
         """Set the server parameter at runtime.
 
         Parameters
-        ----------
             name : The name of the server parameter to set.
             value : The value of that parameter.
 
