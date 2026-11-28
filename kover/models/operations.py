@@ -6,8 +6,8 @@ from typing import Any, NotRequired, TypedDict, Unpack
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .._utils import ExcludeIfNone
-from .collation import Collation
+from .._utils import ExcludeIfNone  # ruff: ignore[typing-only-first-party-import]
+from .collation import Collation  # ruff: ignore[typing-only-first-party-import]
 
 
 class _UpdateKwargs(TypedDict):
