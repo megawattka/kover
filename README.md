@@ -299,8 +299,7 @@ retirement details.
 
 **What SDAM doesn't do:** Kover does not retry or replay failed commands. A
 command can still fail during an election, and a transaction or cursor pinned
-to an address does not move to another server. Load-balanced mode and custom
-TLS certificate options are not supported.
+to an address does not move to another server. Load-balanced mode is not supported.
 
 ## Typed documents and BSON
 
