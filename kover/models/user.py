@@ -1,17 +1,15 @@
 """MongoDB user document."""
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
+from elune import Binary  # ruff: ignore[typing-only-third-party-import]
 from pydantic import BaseModel, Field
-
-if TYPE_CHECKING:
-    from elune import Binary
 
 
 class User(BaseModel):
     """Represents a MongoDB user document."""
 
-    user_id: "Binary" = Field(repr=False)
+    user_id: Binary = Field(repr=False)
     username: str = Field(alias="user")
     database: str = Field(alias="db")
     mechanisms: list[Literal["SCRAM-SHA-1", "SCRAM-SHA-256"]] = Field(
