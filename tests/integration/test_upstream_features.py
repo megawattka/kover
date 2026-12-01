@@ -30,7 +30,7 @@ class UpstreamFeatureTests(MongoTestCase):
         assert await self.database.large_bulk.count() == 2
 
     async def test_uri_and_zlib_roundtrip(self) -> None:
-        credentials = AuthCredentials.from_environ()
+        credentials = AuthCredentials.from_env()
         auth = ""
         if credentials is not None:
             auth = (

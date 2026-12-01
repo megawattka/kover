@@ -244,6 +244,7 @@ class ServerSelector(IServerSelector):
         preference = preference or self._options.read_preference
         if self._monitor is not None:
             return await self._select_monitored(preference, deadline)
+
         if self._options.direct_connection:
             return await self._select_direct(
                 deadline=deadline,
@@ -265,6 +266,7 @@ class ServerSelector(IServerSelector):
                 selected = self._choose(preference)
                 if selected is not None:
                     return selected.address
+
                 return await self._select_until_deadline(
                     preference,
                     selection_deadline,

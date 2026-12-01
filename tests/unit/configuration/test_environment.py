@@ -66,7 +66,7 @@ def test_auth_credentials_environment_and_md5_format() -> None:
         "MONGO_AUTH_DB": "auth",
     }
     with patch.dict(os.environ, environment, clear=True):
-        credentials = AuthCredentials.from_environ()
+        credentials = AuthCredentials.from_env()
     assert credentials is not None
     assert credentials.auth_database == "auth"
     assert credentials.md5_hash() == b"3760b983c2cb989030641919481b6978"
@@ -76,14 +76,14 @@ def test_auth_credentials_environment_and_md5_format() -> None:
     assert "secret" not in repr(credentials)
 
 
-def test_credentials_from_environ_missing_and_partial_pair() -> None:
+def test_credentials_from_env_missing_and_partial_pair() -> None:
     with patch.dict(os.environ, {}, clear=True):
-        assert AuthCredentials.from_environ() is None
+        assert AuthCredentials.from_env() is None
     with (
         patch.dict(os.environ, {"MONGO_USER": "user"}, clear=True),
         pytest.raises(CredentialsException),
     ):
-        AuthCredentials.from_environ()
+        AuthCredentials.from_env()
 
 
 def test_runtime_environment_fields_exclude_hostnames_and_secrets() -> None:

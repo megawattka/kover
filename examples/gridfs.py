@@ -15,7 +15,7 @@ logging.basicConfig(level=logging.INFO)
 
 async def main() -> None:
     """Upload, stream back, and delete a file."""
-    credentials = AuthCredentials.from_environ()
+    credentials = AuthCredentials.from_env()
     async with await make_client(credentials=credentials) as client:
         fs = await GridFS(client.get_database("files")).indexed()
 
@@ -24,6 +24,7 @@ async def main() -> None:
             await upload.write(b"Hello ")
             await upload.write(b"World!")
 
+        # alias for await fs.get_by_file_id(upload.file_id)
         file, download = await fs.open_download_stream(
             upload.file_id,
             chunk_size=1024,

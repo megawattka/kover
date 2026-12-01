@@ -23,7 +23,7 @@ async def main() -> None:
         client = await from_uri(uri)
     else:
         client = await make_client(
-            credentials=AuthCredentials.from_environ(),
+            credentials=AuthCredentials.from_env(),
             read_preference=ReadPreference(mode="secondaryPreferred"),
             server_selection_timeout=3.0,
         )

@@ -168,7 +168,7 @@ or `await client.close()` when finished.
 ```python
 from kover import AuthCredentials, make_client
 
-credentials = AuthCredentials.from_environ()
+credentials = AuthCredentials.from_env()
 client = await make_client(
     host="127.0.0.1",
     port=27017,
@@ -181,7 +181,7 @@ async with client:
     await client.admin.ping()
 ```
 
-`AuthCredentials.from_environ()` reads `MONGO_USER`, `MONGO_PASSWORD`, and
+`AuthCredentials.from_env()` reads `MONGO_USER`, `MONGO_PASSWORD`, and
 optional `MONGO_AUTH_DB` (default `admin`). It returns `None` if neither
 credential is set and raises `CredentialsException` if only one is provided.
 URI credentials use `authSource`, then the URI database, then `admin`.

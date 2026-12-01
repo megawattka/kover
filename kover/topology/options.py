@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 from ..models.read_preference import ReadPreference
 
 MIN_HEARTBEAT_INTERVAL = 0.5
-type MonitoringMode = Literal["auto", "poll", "stream"]
+MonitoringMode = Literal["auto", "poll", "stream"]
 
 
 class DiscoveryOptions(BaseModel):

@@ -97,7 +97,7 @@ _ENUMS = {
         "snapshot",
     },
 }
-type _OptionValue = (
+_OptionValue = (
     bool | int | float | str | list[str] | dict[str, str | bool]
 )
 

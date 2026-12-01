@@ -18,7 +18,7 @@ class User(Document):
 
 async def main() -> None:
     """Entrypoint."""
-    credentials = AuthCredentials.from_environ()
+    credentials = AuthCredentials.from_env()
     kover = await make_client(credentials=credentials)
 
     collection = kover.db.get_collection("test")

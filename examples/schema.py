@@ -61,7 +61,7 @@ async def main() -> None:
         OperationFailure: If insertion fails for an unexpected reason.
 
     """
-    credentials = AuthCredentials.from_environ()
+    credentials = AuthCredentials.from_env()
     client = await make_client(credentials=credentials)
 
     schema = User.model_mongodb_schema()

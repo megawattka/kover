@@ -35,7 +35,7 @@ class AuthCredentials(BaseModel):
         document["saslSupportedMechs"] = formatted
 
     @classmethod
-    def from_environ(cls) -> AuthCredentials | None:
+    def from_env(cls) -> AuthCredentials | None:
         """Create AuthCredentials from environment variables.
 
         Reading and validation are delegated to configuration.environment;

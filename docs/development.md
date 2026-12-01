@@ -82,7 +82,7 @@ uv run pytest tests/integration -v
 ```
 
 The suite reads `MONGO_HOST`, `MONGO_PORT`, and optional credentials via
-`AuthCredentials.from_environ()`. It does not consume `MONGODB_URI`; the new
+`AuthCredentials.from_env()`. It does not consume `MONGODB_URI`; the new
 read-preference example does, separately. To use a sharded cluster, point
 `MONGO_HOST` and `MONGO_PORT` at a `mongos` router.
 

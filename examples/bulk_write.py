@@ -20,7 +20,7 @@ logging.basicConfig(level=logging.INFO)
 
 async def main() -> None:
     """Entrypoint."""
-    credentials = AuthCredentials.from_environ()
+    credentials = AuthCredentials.from_env()
     client = await make_client(credentials=credentials)
 
     builder = BulkWriteBuilder()

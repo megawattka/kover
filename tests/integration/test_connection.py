@@ -12,7 +12,7 @@ class ConnectionIntegrationTests(MongoTestCase):
     async def test_concurrent_connections_are_authenticated_and_bounded(
         self,
     ) -> None:
-        credentials = AuthCredentials.from_environ()
+        credentials = AuthCredentials.from_env()
         client = await make_client(
             host=os.environ.get("MONGO_HOST", "127.0.0.1"),
             port=int(os.environ.get("MONGO_PORT", "27017")),
@@ -39,7 +39,7 @@ class ConnectionIntegrationTests(MongoTestCase):
         client = await make_client(
             host=os.environ.get("MONGO_HOST", "127.0.0.1"),
             port=int(os.environ.get("MONGO_PORT", "27017")),
-            credentials=AuthCredentials.from_environ(),
+            credentials=AuthCredentials.from_env(),
         )
         self.addAsyncCleanup(client.close)
 
@@ -53,7 +53,7 @@ class ConnectionIntegrationTests(MongoTestCase):
             await use_client()
 
     async def test_uri_and_zlib_roundtrip(self) -> None:
-        credentials = AuthCredentials.from_environ()
+        credentials = AuthCredentials.from_env()
         auth = ""
         if credentials is not None:
             auth = (

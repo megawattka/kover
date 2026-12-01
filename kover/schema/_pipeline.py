@@ -8,8 +8,8 @@ from typing import Any, cast
 
 from kover.exceptions import SchemaGenerationException
 
-type Schema = dict[str, Any]
-type Transform = Callable[[Schema, str], Schema]
+Schema = dict[str, Any]
+Transform = Callable[[Schema, str], Schema]
 
 _MAPS = {"properties", "patternProperties"}
 _ARRAYS = {"allOf", "anyOf", "oneOf", "prefixItems"}

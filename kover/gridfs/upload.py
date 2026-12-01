@@ -123,6 +123,7 @@ class GridFSUploadStream:
     async def _queue_chunk(self, data: bytes) -> None:
         if self._digest is not None:
             self._digest.update(data)
+
         self._length += len(data)
         self._batch.append(
             Chunk(
@@ -138,6 +139,7 @@ class GridFSUploadStream:
     async def _flush(self) -> None:
         if not self._batch:
             return
+
         self._sent_chunks = True
         try:
             await self._chunks.insert_many(self._batch)
@@ -170,6 +172,7 @@ class GridFSUploadStream:
         metadata = self._metadata.copy()
         if self._digest is not None:
             metadata.setdefault("sha1", self._digest.hexdigest())
+
         file = File(
             chunk_size=self._chunk_size,
             length=self._length,

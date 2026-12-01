@@ -16,20 +16,20 @@ from pydantic import (
     model_validator,
 )
 
-type Longitude = Annotated[
+Longitude = Annotated[
     StrictFloat,
     Field(ge=-180, le=180, allow_inf_nan=False),
 ]
-type Latitude = Annotated[
+Latitude = Annotated[
     StrictFloat,
     Field(ge=-90, le=90, allow_inf_nan=False),
 ]
-type Altitude = Annotated[StrictFloat, Field(allow_inf_nan=False)]
-type Position = (
+Altitude = Annotated[StrictFloat, Field(allow_inf_nan=False)]
+Position = (
     tuple[Longitude, Latitude] | tuple[Longitude, Latitude, Altitude]
 )
 _POSITION_3D_LENGTH = 3
-type LineCoordinates = Annotated[list[Position], Field(min_length=2)]
+LineCoordinates = Annotated[list[Position], Field(min_length=2)]
 
 
 def _closed_ring(value: list[Position]) -> list[Position]:
@@ -48,12 +48,12 @@ def _closed_ring(value: list[Position]) -> list[Position]:
     return value
 
 
-type LinearRing = Annotated[
+LinearRing = Annotated[
     list[Position],
     Field(min_length=4),
     AfterValidator(_closed_ring),
 ]
-type PolygonCoordinates = Annotated[
+PolygonCoordinates = Annotated[
     list[LinearRing],
     Field(min_length=1),
 ]
@@ -197,20 +197,6 @@ class MultiPolygon(_Geometry):
     coordinates: list[PolygonCoordinates]
 
 
-# PEP 695 aliases are lazy; Pydantic resolves this recursive alias
-# automatically when the collection is first validated or used in a schema.
-type Geometry = Annotated[
-    Point
-    | LineString
-    | Polygon
-    | MultiPoint
-    | MultiLineString
-    | MultiPolygon
-    | GeometryCollection,
-    Field(discriminator="type"),
-]
-
-
 class GeometryCollection(_Geometry):
     """A possibly empty collection of geometries, including collections.
 
@@ -220,3 +206,17 @@ class GeometryCollection(_Geometry):
 
     type: Literal["GeometryCollection"] = "GeometryCollection"
     geometries: list[Geometry]
+
+
+# PEP 695 aliases are lazy; Pydantic resolves this recursive alias
+# automatically when the collection is first validated or used in a schema.
+Geometry = Annotated[
+    Point
+    | LineString
+    | Polygon
+    | MultiPoint
+    | MultiLineString
+    | MultiPolygon
+    | GeometryCollection,
+    Field(discriminator="type"),
+]

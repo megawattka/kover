@@ -19,7 +19,7 @@ class MultipleWorkersIntegrationTests(MongoTestCase):
         client = await make_client(
             host=os.environ.get("MONGO_HOST", "127.0.0.1"),
             port=int(os.environ.get("MONGO_PORT", "27017")),
-            credentials=AuthCredentials.from_environ(),
+            credentials=AuthCredentials.from_env(),
             max_pool_size=4,
         )
         self.addAsyncCleanup(client.close)

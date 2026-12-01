@@ -19,7 +19,7 @@ class MongoTestCase(unittest.IsolatedAsyncioTestCase):
         self.client = await make_client(
             host=os.environ.get("MONGO_HOST", "127.0.0.1"),
             port=int(os.environ.get("MONGO_PORT", "27017")),
-            credentials=AuthCredentials.from_environ(),
+            credentials=AuthCredentials.from_env(),
             codec_options=codec_options,
         )
         self.addAsyncCleanup(self.client.close)

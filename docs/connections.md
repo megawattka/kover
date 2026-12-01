@@ -18,7 +18,7 @@ async def main() -> None:
     client = await make_client(
         host=os.environ.get("MONGO_HOST", "127.0.0.1"),
         port=int(os.environ.get("MONGO_PORT", "27017")),
-        credentials=AuthCredentials.from_environ(),
+        credentials=AuthCredentials.from_env(),
         read_preference=ReadPreference(mode="primary"),
         server_selection_timeout=5.0,
         connect_timeout=2.0,
@@ -120,7 +120,7 @@ authenticated URIs.
 
 ## Authentication, TLS, compression
 
-`AuthCredentials.from_environ()` reads:
+`AuthCredentials.from_env()` reads:
 
 | Variable | Meaning |
 | --- | --- |
