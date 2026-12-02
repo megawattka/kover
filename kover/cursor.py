@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, NoReturn, Self, cast
 from elune import Int64
 
 from .exceptions import InvalidOperationError
-from .execution.context import CommandReply
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -180,17 +179,17 @@ class Cursor[T]:
             raise InvalidOperationError(msg)
 
     async def _command(self, command: dict[str, Any]) -> dict[str, Any]:
-        response = await self._collection.database.client.command(
+        reply, addr = await self._collection.database.client.command_with_addr(
             command,
             database=self._server_database,
             transaction=self._transaction,
             server_address=self._server_address,
             read_preference=self._read_preference,
         )
-        if self._server_address is None and isinstance(response, CommandReply):
-            self._server_address = response.server_address
+        if self._server_address is None:
+            self._server_address = addr
 
-        return response
+        return reply
 
     def _get_query(self) -> dict[str, Any]:
         query = self._query.copy()

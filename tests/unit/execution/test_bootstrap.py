@@ -98,6 +98,10 @@ async def test_make_client_composes_and_selects_server() -> None:
             default_preference=preference,
             timeout=None,
         )
+        executor.return_value.execute.return_value = (
+            {"ok": 1},
+            Address(host="db"),
+        )
         await client.command({"insert": "items"})
         assert (
             executor.return_value.execute.await_args.kwargs["write_concern"]

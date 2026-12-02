@@ -71,9 +71,10 @@ The original command document is not modified by command preparation. Supplied
 `$readPreference` is removed and regenerated from the effective routing policy.
 Write concern is added only to supported commands outside transactions.
 
-Successful command replies carry the selected server address internally in a
-dict-compatible `CommandReply`. Cursors use it to retain server affinity for
-`getMore` and `killCursors` without retaining a socket.
+The executor returns a `(reply, address)` pair. `client.command()` returns
+only the reply document; use `reply, address = await client.command_with_addr(doc)`
+to get both from one execution. Cursors retain the address of the first reply
+for `getMore` and `killCursors` without retaining a socket.
 
 ## SDAM topology and server snapshots
 

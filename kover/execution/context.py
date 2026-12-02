@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import UserDict
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -36,18 +35,3 @@ class PreparedCommand(BaseModel):
     is_read: bool
     transactional: bool
     starts_transaction: bool = False
-
-
-class ExecutionResult(BaseModel):
-    """Reply and address used for a command execution."""
-
-    reply: dict[str, Any]
-    address: Address
-
-
-class CommandReply(UserDict[str, Any]):
-    """Command response retaining its server address for cursor affinity."""
-
-    def __init__(self, reply: dict[str, Any], address: Address) -> None:
-        super().__init__(reply)
-        self.server_address = address

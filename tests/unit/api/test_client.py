@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from kover.client import Kover
-from kover.execution.context import CommandReply
 from kover.execution.executor import CommandExecutor
 from kover.execution.protocols import ICommandExecutor
 from kover.models.address import Address
@@ -31,13 +30,13 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
 ):
     executor = AsyncMock(spec=ICommandExecutor)
     reply = {"ok": 1}
-    executor.execute.return_value = reply
+    address = Address(host="db")
+    executor.execute.return_value = (reply, address)
     concern = WriteConcern(w=2)
     client = Kover(executor, write_concern=concern)
     session = Session({"id": "session"}, client, executor=executor)
     tx = session.start_transaction()
     preference = ReadPreference(mode="nearest")
-    address = Address(host="db")
     command = {"insert": "items"}
 
     assert (
@@ -67,6 +66,7 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
 
 async def test_command_uses_operation_override_and_updated_default() -> None:
     executor = AsyncMock(spec=ICommandExecutor)
+    executor.execute.return_value = ({"ok": 1}, Address(host="db"))
     client = Kover(executor)
     override = WriteConcern(w=1)
     await client.command({"insert": "items"}, write_concern=override)
@@ -112,7 +112,10 @@ async def test_context_manager_closes_executor_and_propagates_errors() -> None:
 async def test_administrative_and_session_helpers_use_executor() -> None:
     executor = AsyncMock(spec=ICommandExecutor)
     client = Kover(executor)
-    executor.execute.return_value = {"id": {"id": "session"}}
+    executor.execute.return_value = (
+        {"id": {"id": "session"}},
+        Address(host="db"),
+    )
     session = await client.start_session()
     assert session.client is client
     assert session.document == {"id": "session"}
@@ -155,14 +158,14 @@ async def test_client_executor_pipeline_prepares_write_concern(
     tx = session.start_transaction() if transaction else None
     original = command.copy()
 
-    reply = await client.command(
+    reply, addr = await client.command_with_addr(
         command,
         write_concern=explicit,
         transaction=tx,
     )
 
-    assert isinstance(reply, CommandReply)
-    assert reply.server_address == address
+    assert isinstance(reply, dict)
+    assert addr == address
     assert reply == {"ok": 1}
     assert pool.execute.await_args is not None
     prepared = pool.execute.await_args.args[0]

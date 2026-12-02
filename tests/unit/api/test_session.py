@@ -16,7 +16,7 @@ from kover.session import Session
 
 def make_session() -> tuple[Session, AsyncMock]:
     executor = AsyncMock()
-    executor.execute.return_value = {"ok": 1}
+    executor.execute.return_value = ({"ok": 1}, Address(host="db"))
     client = Kover(executor)
     return Session({"id": "session"}, client, executor=executor), executor
 
@@ -407,7 +407,7 @@ async def test_transaction_context_leaves_unknown_commit_for_retry() -> None:
         "commit failed",
         labels=frozenset({"UnknownTransactionCommitResult"}),
     )
-    executor.execute.side_effect = [error, {"ok": 1}]
+    executor.execute.side_effect = [error, ({"ok": 1}, Address(host="db"))]
     address = Address(host="db")
     tx = session.start_transaction()
 

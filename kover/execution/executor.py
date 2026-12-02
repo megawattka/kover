@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from ..exceptions import (
     NetworkError,
@@ -11,7 +11,7 @@ from ..exceptions import (
     ProtocolError,
 )
 from ..models.read_preference import ReadPreference
-from .context import CommandReply, OperationContext
+from .context import OperationContext
 from .preparation import prepare_command
 from .protocols import ICommandExecutor
 from .router import route_command
@@ -57,11 +57,11 @@ class CommandExecutor(ICommandExecutor):
         server_address: Address | None = None,
         deadline: float | None = None,
         write_concern: WriteConcern | None = None,
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], Address]:
         """Route and execute a command without mutating the input document.
 
         Returns:
-            The server reply.
+            The server reply and the address of the server that replied.
 
         Raises:
             NetworkError: If communication with the selected server fails.
@@ -131,7 +131,7 @@ class CommandExecutor(ICommandExecutor):
         if prepared.starts_transaction and session is not None:
             session.mark_transaction_started()
 
-        return cast("dict[str, Any]", CommandReply(reply, address))
+        return reply, address
 
     def _report_error(
         self,

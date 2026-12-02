@@ -54,8 +54,8 @@ class ICommandExecutor(Protocol):
         server_address: Address | None = None,
         deadline: float | None = None,
         write_concern: WriteConcern | None = None,
-    ) -> dict[str, Any]:
-        """Route and execute a command without mutating its input document."""
+    ) -> tuple[dict[str, Any], Address]:
+        """Return the reply and address without modifying the input."""
         ...
 
     async def close(self) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from asyncio import CancelledError
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,27 +14,33 @@ from kover.models.replica_set import ReplicaSetConfig
 from kover.session import Session
 
 
+def result(reply: dict[str, Any]) -> tuple[dict[str, Any], Address]:
+    return reply, Address(host="db")
+
+
 def make_client() -> tuple[Kover, AsyncMock]:
     executor = AsyncMock()
-    executor.execute.return_value = {"ok": 1}
+    executor.execute.return_value = result({"ok": 1})
     return Kover(executor), executor
 
 
 async def test_build_info_helper() -> None:
     client, executor = make_client()
-    executor.execute.return_value = {
-        "version": "8.0.1",
-        "gitVersion": "revision",
-        "allocator": "system",
-        "modules": ["enterprise"],
-        "javascriptEngine": "mozjs",
-        "versionArray": [8, 0, 1, 0],
-        "debug": False,
-        "bits": 64,
-        "maxBsonObjectSize": 16777216,
-        "storageEngines": ["wiredTiger"],
-        "ok": 1,
-    }
+    executor.execute.return_value = result(
+        {
+            "version": "8.0.1",
+            "gitVersion": "revision",
+            "allocator": "system",
+            "modules": ["enterprise"],
+            "javascriptEngine": "mozjs",
+            "versionArray": [8, 0, 1, 0],
+            "debug": False,
+            "bits": 64,
+            "maxBsonObjectSize": 16777216,
+            "storageEngines": ["wiredTiger"],
+            "ok": 1,
+        },
+    )
     info = await client.build_info()
     assert info.version == "8.0.1"
     assert info.git_version == "revision"
@@ -44,10 +51,12 @@ async def test_default_rw_concern_returns_models_and_parameter_helpers() -> (
     None
 ):
     client, executor = make_client()
-    executor.execute.return_value = {
-        "defaultReadConcern": {"level": "majority"},
-        "defaultWriteConcern": {"w": 3},
-    }
+    executor.execute.return_value = result(
+        {
+            "defaultReadConcern": {"level": "majority"},
+            "defaultWriteConcern": {"w": 3},
+        },
+    )
     concerns = await client.get_default_rw_concern(in_memory=True)
     assert concerns == (ReadConcern(level="majority"), WriteConcern(w=3))
     assert executor.execute.await_args.args[0] == {
@@ -55,7 +64,7 @@ async def test_default_rw_concern_returns_models_and_parameter_helpers() -> (
         "inMemory": True,
     }
 
-    executor.execute.return_value = {"featureFlag": True}
+    executor.execute.return_value = result({"featureFlag": True})
     assert await client.get_parameter("featureFlag") is True
     assert executor.execute.await_args.args[0] == {
         "getParameter": 1.0,
@@ -71,18 +80,20 @@ async def test_default_rw_concern_returns_models_and_parameter_helpers() -> (
 
 async def test_database_management_helpers_forward_arguments() -> None:
     client, executor = make_client()
-    executor.execute.return_value = {
-        "databases": [{"name": "shop"}],
-        "totalSize": 12,
-        "ok": 1,
-    }
+    executor.execute.return_value = result(
+        {
+            "databases": [{"name": "shop"}],
+            "totalSize": 12,
+            "ok": 1,
+        },
+    )
     assert await client.list_database_names() == ["shop"]
     assert executor.execute.await_args.args[0] == {
         "listDatabases": 1.0,
         "nameOnly": True,
     }
 
-    executor.execute.return_value = {"n": 2, "ok": 1}
+    executor.execute.return_value = result({"n": 2, "ok": 1})
     await client.drop_database("shop")
     assert executor.execute.await_args.kwargs["database"] == "shop"
     assert executor.execute.await_args.args[0] == {"dropDatabase": 1.0}
@@ -92,9 +103,8 @@ async def test_database_management_helpers_forward_arguments() -> None:
 async def test_replica_set_commands_forward_config_and_status() -> None:
     client, executor = make_client()
     config = ReplicaSetConfig.default()
-    executor.execute.return_value = {"ok": 1}
-    result = await client.replica_set_initiate(config)
-    assert result is None
+    executor.execute.return_value = result({"ok": 1})
+    assert await client.replica_set_initiate(config) is None
     assert executor.execute.await_args.args[0]["replSetInitiate"] == (
         config.model_dump()
     )
@@ -108,7 +118,7 @@ async def test_replica_set_commands_forward_config_and_status() -> None:
         "force": True,
         "maxTimeMS": 100,
     }
-    executor.execute.return_value = {"members": [], "ok": 1}
+    executor.execute.return_value = result({"members": [], "ok": 1})
     assert await client.get_replica_set_status() == {"members": [], "ok": 1}
     assert executor.execute.await_args.args[0] == {"replSetGetStatus": 1.0}
     await client.close()
@@ -116,7 +126,7 @@ async def test_replica_set_commands_forward_config_and_status() -> None:
 
 async def test_sessions_ownership_is_validated() -> None:
     client, executor = make_client()
-    executor.execute.return_value = {"id": {"id": "logical"}}
+    executor.execute.return_value = result({"id": {"id": "logical"}})
     session = await client.start_session()
     assert session.client is client
     assert session.document == {"id": "logical"}
@@ -132,7 +142,7 @@ async def test_sessions_ownership_is_validated() -> None:
     with pytest.raises(InvalidOperationError, match="closed session"):
         await client.refresh_sessions([session])
     foreign_executor = AsyncMock()
-    foreign_executor.execute.return_value = {"id": {"id": "foreign"}}
+    foreign_executor.execute.return_value = result({"id": {"id": "foreign"}})
     foreign_client = Kover(foreign_executor)
     with pytest.raises(ValueError, match="foreign"):
         await client.refresh_sessions([await foreign_client.start_session()])
@@ -187,7 +197,7 @@ async def test_end_sessions_still_sends_batch_after_abort_failure(
     end_error = OSError("end failed")
     executor.execute.side_effect = [
         abort_error,
-        end_error if end_fails else {"ok": 1},
+        end_error if end_fails else result({"ok": 1}),
     ]
 
     if end_fails:

@@ -105,6 +105,33 @@ class Kover:
         read_preference: ReadPreference | None = None,
         server_address: Address | None = None,
     ) -> dict[str, Any]:
+        """Send a command and return its reply document.
+
+        Returns:
+            The reply document without the server address.
+        """
+        reply, _ = await self.command_with_addr(
+            doc,
+            database=database,
+            transaction=transaction,
+            write_concern=write_concern,
+            deadline=deadline,
+            read_preference=read_preference,
+            server_address=server_address,
+        )
+        return reply
+
+    async def command_with_addr(  # ruff: ignore[too-many-arguments]
+        self,
+        doc: dict[str, Any],
+        *,
+        database: str = "admin",
+        transaction: Transaction | None = None,
+        write_concern: WriteConcern | None = None,
+        deadline: float | None = None,
+        read_preference: ReadPreference | None = None,
+        server_address: Address | None = None,
+    ) -> tuple[dict[str, Any], Address]:
         """Send a request to MongoDB Server.
 
         Read preference overrides apply only to eligible reads; writes and
@@ -112,7 +139,7 @@ class Kover:
         reads. server_address is reserved for getMore/killCursors affinity.
 
         Returns:
-            Document, containing response from the server.
+            The reply document and the address of the server that replied.
 
         Raises:
             ValueError: If the transaction belongs to another client.

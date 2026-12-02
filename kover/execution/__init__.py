@@ -1,8 +1,6 @@
 """Command execution, routing, and session context."""
 
 from .context import (
-    CommandReply,
-    ExecutionResult,
     OperationContext,
     PreparedCommand,
 )
@@ -13,8 +11,6 @@ from .router import route_command
 
 __all__ = (
     "CommandExecutor",
-    "CommandReply",
-    "ExecutionResult",
     "ICommandExecutor",
     "IPoolProvider",
     "IServerPool",
