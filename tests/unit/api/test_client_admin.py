@@ -201,8 +201,9 @@ async def test_end_sessions_still_sends_batch_after_abort_failure(
     ]
 
     if end_fails:
-        with pytest.raises(
-            ExceptionGroup,
+        with pytest.RaisesGroup(
+            OSError,
+            OSError,
             match="Failed to end sessions",
         ) as caught:
             await client.end_sessions([first, second])
