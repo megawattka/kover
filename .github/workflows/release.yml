@@ -23,45 +23,30 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
       - name: Install uv
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: "3.12"
           version: "0.13.8"
           enable-cache: false
+
       - name: Verify tag and package version
         id: version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          uv run --no-project python - <<'PY'
-          import os
-          from pathlib import Path
-          import re
-          import runpy
-          import tomllib
+        run: uv run --no-project python scripts/check_release.py
 
-          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          runtime_version = runpy.run_path("kover/__version__.py")["__version__"]
-          tag = os.environ["RELEASE_TAG"]
-          if tag != f"v{version}" or runtime_version != version:
-              raise SystemExit(f"Tag {tag!r}, package version {version!r}, and runtime version {runtime_version!r} must match (with v only in the tag)")
-
-          number = r"(?:0|[1-9][0-9]*)"
-          match = re.fullmatch(rf"{number}\.{number}\.{number}((?:a|b|rc){number})?", version)
-          if match is None:
-              raise SystemExit("Use a vX.Y.Z tag or a PEP 440 prerelease such as vX.Y.Zrc1")
-          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
-              print(f"prerelease={str(match[1] is not None).lower()}", file=output)
-          PY
       - name: Run release checks
         run: |
           uv sync --dev
-          uv run --no-sync pytest tests/unit tests/functional -q
           uv run --no-sync ruff check kover tests examples
           uv run --no-sync pyright kover tests examples
+          uv run --no-sync pytest tests/unit tests/functional -q
+
       - name: Build wheel and source distribution
         run: uv build --clear --no-create-gitignore
+
       - name: Store distributions
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
