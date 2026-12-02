@@ -185,6 +185,58 @@ Its explicit configuration uses a three-second selection timeout; with a URI,
 set `serverSelectionTimeoutMS=3000` to keep unavailable-secondary demonstrations
 short. Other examples may write or delete data: inspect them before running.
 
+## Publishing a release
+
+### One-time Trusted Publishing setup
+
+1. In the GitHub repository settings, create an Actions environment named
+   `pypi`. Restrict deployments to **tags** matching `v*`; optionally require
+   approval by a maintainer. Protect release tags with a repository ruleset
+   so only authorized maintainers can create or change them.
+2. On [PyPI](https://pypi.org/manage/project/kover/settings/publishing/), open
+   the `kover` project's **Publishing** settings and add a GitHub Actions
+   Trusted Publisher with these values:
+
+   | Field | Value |
+   | --- | --- |
+   | Owner | `megawattka` |
+   | Repository | `kover` |
+   | Workflow filename | `release.yml` |
+   | Environment name | `pypi` |
+
+   No PyPI API token or GitHub secret is needed; the publish job uses OIDC.
+
+### Tag and push a version
+
+1. Set the same version (without `v`) in `pyproject.toml` and
+   `kover/__version__.py`. Commit the bump. For example, use
+   `uv version 3.5.1` to update `pyproject.toml`, then update
+   `kover/__version__.py` and commit both files. If both files already have
+   the desired version, no extra version commit is needed.
+2. Push `master` and wait for CI. Tag the tested commit that contains
+   `.github/workflows/release.yml`, then push just that tag:
+
+   ```bash
+   git switch master
+   git push origin master
+   # After CI passes, with HEAD still at the tested commit:
+   version=$(uv version --short)
+   git tag -a "v${version}" -m "Release v${version}"
+   git push origin "refs/tags/v${version}"
+   ```
+
+   Use `vX.Y.Z` for stable releases or, for example, `v3.6.0rc1` for a
+   prerelease (use `3.6.0rc1` in both version files). Do not use `git push
+   --tags`: it can push unrelated local tags.
+3. Watch the **Release** workflow in GitHub Actions. It checks the tag and
+   version, runs unit/functional tests, Ruff and Pyright, and builds a wheel
+   and sdist. It uploads both to PyPI, then attaches the same files to a
+   GitHub Release with generated notes.
+
+If the GitHub Release job fails after PyPI succeeds, rerun only failed jobs
+to avoid trying to republish already uploaded files. Do not move a published
+tag or try to overwrite a PyPI release; publish a new version for fixes.
+
 ## Documentation changes
 
 Keep this directory, the [README](../README.md), and runnable examples aligned
