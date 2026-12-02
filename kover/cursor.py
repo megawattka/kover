@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, NoReturn, Self, cast
 
 from elune import Int64
 
-from ._utils.mappings import maybe_to_dict
 from .execution.context import CommandReply
 
 if TYPE_CHECKING:
@@ -89,33 +88,78 @@ class Cursor[T]:
         self._options[name] = value
         return self
 
-    def sort(self, mapping: dict[str, Any]) -> Self:  # ruff: ignore[undocumented-public-method]
+    def sort(self, mapping: dict[str, Any]) -> Self:
+        """Set the sort order for the query results.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("sort", mapping.copy())
 
-    def skip(self, value: int) -> Self:  # ruff: ignore[undocumented-public-method]
+    def skip(self, value: int) -> Self:
+        """Skip this many matching documents.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("skip", value)
 
-    def limit(self, value: int) -> Self:  # ruff: ignore[undocumented-public-method]
+    def limit(self, value: int) -> Self:
+        """Limit the result count; a negative value requests a single batch.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("limit", value)
 
-    def batch_size(self, value: int) -> Self:  # ruff: ignore[undocumented-public-method]
+    def batch_size(self, value: int) -> Self:
+        """Set the requested number of documents per batch.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("batchSize", value)
 
-    def projection(self, mapping: dict[str, Any]) -> Self:  # ruff: ignore[undocumented-public-method]
+    def projection(self, mapping: dict[str, Any]) -> Self:
+        """Choose which fields to return from matching documents.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("projection", mapping.copy())
 
-    def comment(self, comment: str) -> Self:  # ruff: ignore[undocumented-public-method]
+    def comment(self, comment: str) -> Self:
+        """Attach a comment to the initial command.
+
+        Returns:
+            This cursor.
+
+        """
         return self._set_option("comment", comment)
 
-    def hint(self, hint: str | dict[str, Any]) -> Self:  # ruff: ignore[undocumented-public-method]
+    def hint(self, hint: str | dict[str, Any]) -> Self:
+        """Choose an index by name or key pattern.
+
+        Returns:
+            This cursor.
+
+        """
         value = hint.copy() if isinstance(hint, dict) else hint
         return self._set_option("hint", value)
 
-    def collation(self, collation: Collation) -> Self:  # ruff: ignore[undocumented-public-method]
-        return self._set_option(
-            "collation",
-            maybe_to_dict(collation),
-        )
+    def collation(self, collation: Collation) -> Self:
+        """Set the language-specific comparison rules for the query.
+
+        Returns:
+            This cursor.
+
+        """
+        return self._set_option("collation", collation.model_dump())
 
     def read_preference(self, preference: ReadPreference) -> Self:
         """Override read routing before execution.
@@ -249,48 +293,48 @@ class Cursor[T]:
         self._closed = True
         raise StopAsyncIteration
 
+    async def _read_next(self) -> T:
+        while True:
+            # A final batch may contain documents even when id == 0.
+            if self._docs:
+                return self._docs.popleft()
+
+            if self._closed:
+                self._stop_iteration()
+
+            if not self._started:
+                await self._start()
+            elif self._id is None or self._id == 0:
+                self._stop_iteration()
+            else:
+                await self._get_more()
+
     async def __anext__(self) -> T:
         self._ensure_single_thread()
 
         self._reading = True
-        try:  # ruff: ignore[too-many-statements-in-try-clause]
-            while True:
-                # A final batch may contain documents even when id == 0.
-                if self._docs:
-                    return self._docs.popleft()
-
-                if self._closed:
-                    self._stop_iteration()
-
-                if not self._started:
-                    await self._start()
-
-                elif self._id is None or self._id == 0:
-                    self._closed = True
-                    self._stop_iteration()
-                else:
-                    await self._get_more()
-
+        try:
+            document = await self._read_next()
         except StopAsyncIteration:
             raise
-
         # Decoder failures and cancellation both require cursor cleanup.
         except BaseException as exc:
             await self._close_after_error(exc)
             raise
-
+        else:
+            return document
         finally:
             self._reading = False
 
     async def command_result(self) -> dict[str, Any]:
         """Execute a command and return its non-cursor response.
 
+        If there is no cached response, calling on a started or closed cursor
+        raises ``RuntimeError``. A command that returns a cursor also raises
+        ``RuntimeError``.
+
         Returns:
             The command response document.
-
-        Raises:
-            RuntimeError: If the cursor has already started or closed, or if
-                the command returns a cursor instead of a direct response.
 
         """
         self._ensure_single_thread()
@@ -303,18 +347,17 @@ class Cursor[T]:
         self._reading = True
         try:
             await self._start()
-
-            if self._command_response is None:
-                msg = "Command returned a cursor;"
-                raise RuntimeError(msg)  # ruff: ignore[raise-within-try]
-
-            self._docs.clear()
-            return self._command_response  # ruff: ignore[try-consider-else]
-
         except BaseException as exc:
             await self._close_after_error(exc)
             raise
+        else:
+            if self._command_response is None:
+                error = RuntimeError("Command returned a cursor;")
+                await self._close_after_error(error)
+                raise error
 
+            self._docs.clear()
+            return self._command_response
         finally:
             self._reading = False
 
@@ -342,10 +385,10 @@ class Cursor[T]:
     ) -> None:
         try:
             await self._close()
-        except BaseException as exc:
+        except BaseException as c_exc:
             # Preserve the original failure, including task cancellation.
-            error.add_note(f"Cursor cleanup also failed: {exc!r}")
-            raise error from exc
+            error.add_note(f"Cursor cleanup also failed: {c_exc!r}")
+            raise error from c_exc
 
     async def close(self) -> None:
         """Close locally and attempt to kill the server cursor."""

@@ -231,6 +231,20 @@ async def test_command_result_is_cached_and_not_iterated() -> None:
     await client.close()
 
 
+async def test_command_result_closes_unexpected_server_cursor() -> None:
+    cursor, client, _, pools = setup_cursor(
+        [batch(10, [], first=True), {"ok": 1}],
+    )
+    with pytest.raises(RuntimeError, match="Command returned a cursor"):
+        await cursor.command_result()
+
+    assert pools.for_server.return_value.execute.await_args.args[0] == {
+        "killCursors": "items",
+        "cursors": [10],
+    }
+    await client.close()
+
+
 async def test_session_reaches_initial_get_more_and_kill_commands() -> None:
     _, client, selector, pools = setup_cursor(
         [
