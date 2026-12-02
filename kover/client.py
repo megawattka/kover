@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import CancelledError
 import json
 from typing import TYPE_CHECKING, Any, Literal, Self
 
@@ -9,10 +10,12 @@ from ._utils import (
     classrepr,
     filter_non_null,
     maybe_to_dict,
+    raise_exceptions,
     raw_decoder,
 )
 from .cursor import Cursor
 from .database import Database
+from .exceptions import InvalidOperationError
 from .models import BuildInfo, ReadConcern, WriteConcern
 from .session import Session
 
@@ -21,6 +24,7 @@ if TYPE_CHECKING:
     from .models.address import Address
     from .models.read_preference import ReadPreference
     from .models.replica_set import ReplicaSetConfig
+    from .session import Transaction
 
 
 @classrepr("_write_concern", "_executor")  # ruff: ignore[too-many-public-methods]
@@ -95,7 +99,7 @@ class Kover:
         doc: dict[str, Any],
         *,
         database: str = "admin",
-        session: Session | None = None,
+        transaction: Transaction | None = None,
         write_concern: WriteConcern | None = None,
         deadline: float | None = None,
         read_preference: ReadPreference | None = None,
@@ -111,13 +115,19 @@ class Kover:
             Document, containing response from the server.
 
         Raises:
-            ValueError: If the session belongs to another client or a
-                transaction read requests a non-primary preference.
+            ValueError: If the transaction belongs to another client.
+            InvalidOperationError: If the transaction is no longer active.
 
         """
-        if session is not None and session.client is not self:
-            msg = "Session belongs to a different client"
-            raise ValueError(msg)
+        session = None
+        if transaction is not None:
+            session = transaction.session
+            if session.client is not self:
+                msg = "Transaction belongs to a different client"
+                raise ValueError(msg)
+            if not transaction.active:
+                msg = "Transaction is no longer active"
+                raise InvalidOperationError(msg)
 
         return await self._executor.execute(
             doc,
@@ -136,7 +146,8 @@ class Kover:
     def bulk_write(
         self,
         document: dict[str, Any],
-        session: Session | None = None,
+        *,
+        transaction: Transaction | None = None,
     ) -> Cursor[dict[str, Any]]:
         """Execute a bulkWrite operation and return info about it.
 
@@ -150,7 +161,7 @@ class Kover:
             query=document,
             collection=collection,
             decoder=raw_decoder,
-            session=session,
+            transaction=transaction,
         )
 
     async def refresh_sessions(self, sessions: list[Session]) -> None:
@@ -161,33 +172,52 @@ class Kover:
 
         Raises:
             ValueError: if session does not belong to ours.
+            InvalidOperationError: If a session is closed.
 
         """
         for session in sessions:
             if session.client is not self:
                 msg = "Cannot refresh foreign session"
                 raise ValueError(msg)
+            if session.closed:
+                msg = "Cannot refresh a closed session"
+                raise InvalidOperationError(msg)
 
         documents: list[dict[str, Any]] = [x.document for x in sessions]
         await self.command({"refreshSessions": documents})
 
     async def end_sessions(self, sessions: list[Session]) -> None:
-        """End the provided list of sessions.
+        """Close the sessions and send one ``endSessions`` command.
 
-        Parameters
-            sessions : A list of Session objects to be ended.
+        Unfinished transactions are aborted first. Closed sessions are skipped.
+        Sessions are closed locally even if server cleanup fails.
+        Multiple cleanup failures are grouped unless the task was cancelled.
 
         Raises:
-            ValueError: if session does not belong to ours.
-
+            ValueError: If a session belongs to another client.
         """
         for session in sessions:
             if session.client is not self:
                 msg = "Cannot end foreign session"
                 raise ValueError(msg)
 
-        documents: list[dict[str, Any]] = [x.document for x in sessions]
-        await self.command({"endSessions": documents})
+        pending = [s for s in dict.fromkeys(sessions) if not s.closed]
+        if not pending:
+            return
+
+        errors: list[BaseException] = []
+        for session in pending:
+            try:
+                await session.close(end_on_server=False)
+            except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+                errors.append(exc)
+
+        try:
+            await self.command({"endSessions": [s.document for s in pending]})
+        except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+            errors.append(exc)
+
+        raise_exceptions(errors)
 
     async def start_session(self) -> Session:
         """Start a new session.
@@ -197,7 +227,11 @@ class Kover:
 
         """
         req = await self.command({"startSession": 1.0})
-        return Session(document=req["id"], client=self)
+        return Session(
+            document=req["id"],
+            client=self,
+            executor=self._executor,
+        )
 
     async def build_info(self) -> BuildInfo:
         """Retrieve build information from the MongoDB server.

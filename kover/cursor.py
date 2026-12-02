@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, NoReturn, Self, cast
 
 from elune import Int64
 
+from .exceptions import InvalidOperationError
 from .execution.context import CommandReply
 
 if TYPE_CHECKING:
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from .models.address import Address
     from .models.collation import Collation
     from .models.read_preference import ReadPreference
-    from .session import Session
+    from .session import Transaction
 
 
 class Cursor[T]:
@@ -31,12 +32,13 @@ class Cursor[T]:
         query: dict[str, Any],
         collection: Collection,
         decoder: Callable[[dict[str, Any]], T],
-        session: Session | None = None,
+        *,
+        transaction: Transaction | None = None,
     ) -> None:
         self._decoder = decoder
         self._query = query.copy()
         self._collection = collection
-        self._session = session
+        self._transaction = transaction
         self._server_address: Address | None = None
         self._read_preference: ReadPreference | None = None
 
@@ -60,9 +62,9 @@ class Cursor[T]:
 
     async def __aexit__(
         self,
-        exc_type: type[BaseException] | None,
+        _exc_type: type[BaseException] | None,
         exc_value: BaseException | None,
-        traceback: TracebackType | None,
+        _traceback: TracebackType | None,
     ) -> None:
         if exc_value is None:
             await self.close()
@@ -172,11 +174,16 @@ class Cursor[T]:
         self._read_preference = preference
         return self
 
+    def _ensure_transaction_active(self) -> None:
+        if self._transaction is not None and not self._transaction.active:
+            msg = "Cursor transaction is no longer active"
+            raise InvalidOperationError(msg)
+
     async def _command(self, command: dict[str, Any]) -> dict[str, Any]:
         response = await self._collection.database.client.command(
             command,
             database=self._server_database,
-            session=self._session,
+            transaction=self._transaction,
             server_address=self._server_address,
             read_preference=self._read_preference,
         )
@@ -311,6 +318,7 @@ class Cursor[T]:
 
     async def __anext__(self) -> T:
         self._ensure_single_thread()
+        self._ensure_transaction_active()
 
         self._reading = True
         try:
@@ -339,6 +347,7 @@ class Cursor[T]:
         """
         self._ensure_single_thread()
 
+        self._ensure_transaction_active()
         if self._command_response is not None:
             return self._command_response
 
@@ -372,6 +381,9 @@ class Cursor[T]:
         if cursor_id is None or cursor_id == 0:
             return
 
+        if self._transaction is not None and not self._transaction.active:
+            return
+
         await self._command(
             {
                 "killCursors": self._server_collection,
@@ -391,7 +403,7 @@ class Cursor[T]:
             raise error from c_exc
 
     async def close(self) -> None:
-        """Close locally and attempt to kill the server cursor."""
+        """Close locally and kill the server cursor if usable."""
         self._ensure_single_thread()
 
         await self._close()
@@ -416,6 +428,7 @@ class Cursor[T]:
 
         """
         self._ensure_single_thread()
+        self._ensure_transaction_active()
         if self._first_cached:
             return cast("T", self._first)
 

@@ -10,11 +10,11 @@ import pytest
 from kover._utils import raw_decoder
 from kover.client import Kover
 from kover.cursor import Cursor
+from kover.exceptions import InvalidOperationError
 from kover.execution.executor import CommandExecutor
 from kover.models.address import Address
 from kover.models.read_preference import ReadPreference
 from kover.network.hello import HelloResult
-from kover.session import Session
 from kover.topology.description import ServerDescription
 
 
@@ -245,23 +245,69 @@ async def test_command_result_closes_unexpected_server_cursor() -> None:
     await client.close()
 
 
-async def test_session_reaches_initial_get_more_and_kill_commands() -> None:
+async def test_transaction_reaches_find_get_more_and_kill() -> None:
     _, client, selector, pools = setup_cursor(
         [
+            {"id": {"id": "session"}},
             batch(10, [{"v": 1}], first=True),
             batch(20, [{"v": 2}]),
             {"ok": 1},
+            {"ok": 1},
         ],
     )
-    session = Session({"id": "session"}, client)
-    cursor = Cursor({"find": "items"}, client.shop.items, raw_decoder, session)
-    await anext(cursor)
-    await anext(cursor)
-    await cursor.close()
+    session = await client.start_session()
+    selector.select.reset_mock()
+    async with session.start_transaction() as tx:
+        cursor = client.shop.items.find(transaction=tx)
+        await anext(cursor)
+        await anext(cursor)
+        await cursor.close()
+
+    calls = pools.for_server.return_value.execute.await_args_list[1:]
+    commands = [call.args[0] for call in calls]
+    assert len(calls) == 4
+    assert [next(iter(command)) for command in commands] == [
+        "find",
+        "getMore",
+        "killCursors",
+        "commitTransaction",
+    ]
+    assert all(command["lsid"] == session.document for command in commands)
+    assert all(
+        command["txnNumber"] == session.tx_number for command in commands
+    )
+    assert all(command["autocommit"] is False for command in commands)
+    assert commands[0]["startTransaction"] is True
+    assert all("startTransaction" not in command for command in commands[1:])
+    assert selector.select.await_count == 1
+    await client.close()
+
+
+async def test_cursor_cannot_run_after_its_transaction_finishes() -> None:
+    _, client, _, pools = setup_cursor(
+        [
+            {"id": {"id": "session"}},
+            batch(10, [{"v": 1}, {"v": 2}], first=True),
+            {"ok": 1},
+        ],
+    )
+    session = await client.start_session()
+    async with session.start_transaction() as tx:
+        lazy = client.shop.items.find(transaction=tx)
+        started = client.shop.items.find(transaction=tx)
+        assert await started.first() == {"v": 1}
+
+    async with session.start_transaction():
+        with pytest.raises(InvalidOperationError, match="no longer active"):
+            await lazy.to_list()
+        with pytest.raises(InvalidOperationError, match="no longer active"):
+            await started.first()
+        with pytest.raises(InvalidOperationError, match="no longer active"):
+            await anext(started)
+        await started.close()
+
     calls = pools.for_server.return_value.execute.await_args_list
     assert len(calls) == 3
-    assert all(call.args[0]["lsid"] == session.document for call in calls)
-    assert selector.select.await_count == 1
     await client.close()
 
 

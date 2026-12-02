@@ -97,9 +97,7 @@ _ENUMS = {
         "snapshot",
     },
 }
-_OptionValue = (
-    bool | int | float | str | list[str] | dict[str, str | bool]
-)
+_OptionValue = bool | int | float | str | list[str] | dict[str, str | bool]
 
 
 def _boolean(key: str, value: str) -> bool:

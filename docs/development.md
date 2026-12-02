@@ -93,12 +93,52 @@ the test process. A reachable seed with unreachable advertised members can
 still fail server selection. Do not change routing expectations just to make
 a standalone deployment pass replica-set-only scenarios.
 
+### WiredTiger file descriptors
+
+On a MongoDB 8.2 replica set, `dropDatabase` can succeed and the database can
+disappear from `listDatabases` while WiredTiger still has the collection and
+index `.wt` files open. Physical removal of these drop-pending files waits
+for both the oldest timestamp (the snapshot history window is 300 seconds by
+default) and a sufficiently recent checkpoint. Rapid test runs can exhaust
+`mongod`'s `nofile` limit before the server can reclaim these files. In that case,
+`Too many open files` in the server log can be followed by `WT_PANIC`, even
+when the socket count is stable and no test databases remain.
+
+Give the **test server process** enough descriptors. On Linux, for a local
+disposable replica set (use a fresh data directory):
+
+```bash
+test_dbpath=$(mktemp -d)
+prlimit --nofile=64000:64000 -- mongod --dbpath "$test_dbpath" \
+  --bind_ip 127.0.0.1 --port 37017 --replSet kover-test
+```
+
+Initialize the replica set in a separate shell, then run the tests on that port:
+
+```bash
+mongosh 'mongodb://127.0.0.1:37017/?directConnection=true' --eval \
+  'rs.initiate({_id:"kover-test",members:[{_id:0,host:"127.0.0.1:37017"}]})'
+KOVER_RUN_INTEGRATION=1 MONGO_HOST=127.0.0.1 MONGO_PORT=37017 \
+  uv run pytest tests/integration -q
+```
+
+Verify the effective limit in `/proc/<mongod-pid>/limits`; raising the limit
+of the pytest shell does not change an already running server. To diagnose
+growth, compare the socket
+count, the `.wt` targets in `/proc/<mongod-pid>/fd`, and the remaining
+`kover_test_*` and `schema_generator_*` databases across runs on the same PID.
+
+For a **throwaway server only**, append
+`--setParameter minSnapshotHistoryWindowInSeconds=0 --syncdelay 1` to the
+`mongod` command to shorten the history window and checkpoint interval for
+rapid repeated runs. Do not use those settings on shared or production servers
+or when testing snapshot history behavior.
+
 ## Linting, typing, syntax
 
 ```bash
 uv run ruff check kover tests examples
 uv run pyright kover tests examples
-uv run python -m compileall -q kover tests examples
 git diff --check
 ```
 

@@ -5,11 +5,19 @@ deployment; a standalone server is not enough. Server-version and command
 restrictions still apply. Use normal discovery and `primary` read preference,
 not a direct connection to a secondary.
 
-## Explicit lifecycle
+## Transaction context manager
 
 `await client.start_session()` sends `startSession` and returns a `Session`.
-`session.start_transaction()` is synchronous: it only changes local state.
-Always pass `session=session` to every operation intended to participate.
+`session.start_transaction()` synchronously starts a local transaction and
+returns a `Transaction` handle. Pass `transaction=tx` to every participating
+operation. This replaces the public `session=` argument; operations no longer
+accept a standalone session. Omitting `transaction=` runs the operation outside
+the transaction even inside the block.
+
+The block commits on success and attempts to abort on an exception or task
+cancellation. If abort also fails, the error is attached as a note to the
+original exception. The context neither closes the session nor retries the
+transaction. Consume or close any transactional cursors inside the block.
 
 ```python
 import asyncio
@@ -24,40 +32,30 @@ async def main() -> None:
     async with client:
         # Provision collections outside the transaction.
         collection = await client.shop.events.create_if_not_exists()
-        session = await client.start_session()
-        try:
-            session.start_transaction()
-            try:
+        async with await client.start_session() as session:
+            async with session.start_transaction() as tx:
                 await collection.insert_one(
                     {"_id": uuid4().hex, "kind": "created"},
-                    session=session,
+                    transaction=tx,
                 )
                 await collection.insert_one(
                     {"_id": uuid4().hex, "kind": "confirmed"},
-                    session=session,
+                    transaction=tx,
                 )
-            except (Exception, asyncio.CancelledError):
-                await session.abort_transaction()
-                raise
-            else:
-                await session.commit_transaction()
-        finally:
-            await session.close()
 
 
 asyncio.run(main())
 ```
 
-This is a basic explicit-lifecycle example, not an automatic retry wrapper.
-Abort/close are network operations and can themselves fail. Production error
-handling should preserve the original operation error if cleanup fails, and
-decide how to handle an unknown commit result **before** closing the session.
-Do not blindly replay this function after a network error: the server may have
-already committed it.
+This example always cleans up and does not retry. To retry an unresolved commit,
+handle the error from exiting the transaction block **inside** the session
+block, before the session is closed. Do not replay the block on a commit error:
+the server may already have committed it.
 
-Sessions currently have no async context manager or transaction callback helper.
-Use `try/finally` for ownership and explicit commit/abort. Closing the client is
-not a substitute for closing its application sessions.
+For manual control, assign `tx = session.start_transaction()`, pass
+`transaction=tx` to operations, and call `await session.commit_transaction()`
+or `await session.abort_transaction()` yourself. Close sessions before closing
+their client.
 
 ## State and metadata
 
@@ -76,18 +74,21 @@ The executor adds `lsid`, `txnNumber`, and `autocommit=false`. While state is
 only after the first command succeeds. The driver does not retry that command
 automatically if it fails.
 
-Commit, abort, and session close in `STARTING` finish the transaction locally
-without sending a command. They clear the server pin and do not advance the
-transaction number; starting another transaction advances it as usual.
+Commit and abort in `STARTING` finish the transaction locally without sending a
+transaction command. They clear the server pin and do not advance the
+transaction number; starting another transaction advances it as usual. Closing
+a session in `STARTING` finishes the transaction locally but sends `endSessions`.
 
 A transaction pins a **server address**, not a connection. Every command still
 checks out a pooled connection. Cursor continuations retain their server
 affinity. Commit/abort retain the same transaction number and pinned address
 until the transaction ends.
 
-An operation using a session from another client is rejected. A session supports
-one active transaction at a time; do not use the same session concurrently in
-multiple tasks. It can start another transaction after commit or abort.
+A transaction belongs to its originating client and its specific transaction
+number. An operation using a foreign or finished handle is rejected rather
+than running outside the transaction or joining a newer one. A session supports
+one active transaction at a time; do not use it concurrently in multiple tasks.
+It can start another transaction after commit or abort.
 
 ## Read preference and options
 
@@ -97,14 +98,14 @@ override it for each transactional read:
 ```python
 from typing import Any
 
-from kover import Kover, ReadPreference, Session
+from kover import Kover, ReadPreference, Transaction
 
 
 async def read_in_transaction(
     client: Kover,
-    session: Session,
+    tx: Transaction,
 ) -> list[dict[str, Any]]:
-    async with client.shop.events.find({}, session=session).read_preference(
+    async with client.shop.events.find(transaction=tx).read_preference(
         ReadPreference(mode="primary")
     ) as cursor:
         return await cursor.to_list()
@@ -132,9 +133,10 @@ again in `COMMITTED` is a no-op.
 - `has_label(name)` tests another label.
 
 On an unknown-commit-result `OperationFailure`, state remains `COMMITTING` and
-the address remains pinned. Calling `commit_transaction()` again uses the same
-transaction number. The driver does not perform that retry for you. Apply an
-application deadline and retry policy rather than looping indefinitely.
+the address remains pinned. The transaction context propagates the commit
+failure without aborting. Calling `session.commit_transaction()` again uses
+the same transaction number. The driver does not perform that retry for you.
+Apply an application deadline and retry policy rather than looping indefinitely.
 
 Other commit `OperationFailure` errors move to `ABORTED` and clear the pin.
 Network errors during commit also propagate; `COMMITTING` can remain active.
@@ -149,10 +151,24 @@ aborted a failed transaction. Other failures propagate. Its cleanup always sets
 local state to `ABORTED` and removes the server pin; that local state alone does
 not prove the server received the abort.
 
-Calling abort again in `ABORTED` is a no-op. `Session.close()` aborts locally
-active or `COMMITTING` transactions and clears pinning. It does not currently
-send `endSessions` or make the object permanently unusable. Do not close an
-unresolved commit before applying a desired commit-retry policy.
+Calling abort again in `ABORTED` is a no-op while the session is open.
+
+- `async with await client.start_session() as session` calls `session.close()`
+  on exit, including when the block raises or is cancelled. If cleanup also
+  fails, the original exception is preserved with a note about the failure.
+- `await session.close()` aborts any unfinished transaction (including one in
+  `COMMITTING`), clears the server pin, and sends `endSessions` to signal
+  MongoDB to expire the logical session. Close does not commit a transaction
+  or resolve an unknown commit outcome.
+- `await client.end_sessions([session_a, session_b])` does the same for multiple
+  sessions belonging to that client, sending one `endSessions` command. It
+  skips sessions already closed and still attempts `endSessions` if an abort
+  fails. Multiple cleanup failures are grouped, unless the task was cancelled;
+  then the cancellation propagates with notes about other failures.
+
+Both methods permanently close the session locally even if server cleanup
+fails. Closing again is a no-op; starting, committing, or aborting a transaction
+and refreshing a session after close are rejected.
 
 See [architecture](architecture.md) for metadata preparation and ownership,
 and [connections](connections.md) for connection and timeout behavior.

@@ -54,8 +54,8 @@ class ConnectionLease:
     async def __aexit__(
         self,
         exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
+        _exc_value: BaseException | None,
+        _traceback: TracebackType | None,
     ) -> None:
         """Release, discarding the connection when the body raised."""
         await self.release(discard=exc_type is not None)

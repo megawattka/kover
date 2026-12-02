@@ -34,7 +34,8 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
     executor.execute.return_value = reply
     concern = WriteConcern(w=2)
     client = Kover(executor, write_concern=concern)
-    session = Session({"id": "session"}, client)
+    session = Session({"id": "session"}, client, executor=executor)
+    tx = session.start_transaction()
     preference = ReadPreference(mode="nearest")
     address = Address(host="db")
     command = {"insert": "items"}
@@ -43,7 +44,7 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
         await client.command(
             command,
             database="shop",
-            session=session,
+            transaction=tx,
             deadline=42,
             read_preference=preference,
             server_address=address,
@@ -80,13 +81,15 @@ async def test_command_uses_operation_override_and_updated_default() -> None:
     )
 
 
-async def test_foreign_session_is_rejected_before_execution() -> None:
+async def test_foreign_transaction_is_rejected_before_execution() -> None:
     executor = AsyncMock(spec=ICommandExecutor)
     client = Kover(executor)
-    foreign = Kover(AsyncMock(spec=ICommandExecutor))
-    session = Session({}, foreign)
+    foreign_executor = AsyncMock(spec=ICommandExecutor)
+    foreign = Kover(foreign_executor)
+    session = Session({}, foreign, executor=foreign_executor)
+    tx = session.start_transaction()
     with pytest.raises(ValueError, match="different client"):
-        await client.command({"ping": 1}, session=session)
+        await client.command({"ping": 1}, transaction=tx)
     executor.execute.assert_not_awaited()
 
 
@@ -148,15 +151,14 @@ async def test_client_executor_pipeline_prepares_write_concern(
     pools.close = AsyncMock()
     executor = CommandExecutor(selector=selector, pools=pools)
     client = Kover(executor, write_concern=WriteConcern(w=2))
-    session = Session({"id": "session"}, client) if transaction else None
-    if session is not None:
-        session.start_transaction()
+    session = Session({"id": "session"}, client, executor=executor)
+    tx = session.start_transaction() if transaction else None
     original = command.copy()
 
     reply = await client.command(
         command,
         write_concern=explicit,
-        session=session,
+        transaction=tx,
     )
 
     assert isinstance(reply, CommandReply)
@@ -166,7 +168,7 @@ async def test_client_executor_pipeline_prepares_write_concern(
     prepared = pool.execute.await_args.args[0]
     assert prepared.get("writeConcern") == expected
     assert command == original
-    if session is not None:
+    if tx is not None:
         assert prepared["startTransaction"] is True
         assert prepared["lsid"] == session.document
         assert session.state is TxnState.IN_PROGRESS

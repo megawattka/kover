@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/megawattka/kover/actions/workflows/actions.yml"><img src="https://img.shields.io/github/actions/workflow/status/megawattka/kover/actions.yml?label=build" alt="Build status"></a>
-  <a href="#test-coverage"><img src="https://img.shields.io/badge/coverage-90.9%25-brightgreen" alt="Line coverage snapshot: 90.9%"></a>
+  <a href="#test-coverage"><img src="https://img.shields.io/badge/coverage-92.4%25-brightgreen" alt="Line coverage snapshot: 92.4%"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/megawattka/kover" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12 or newer"></a>
   <a href="https://pypi.org/project/kover/"><img src="https://img.shields.io/pypi/v/kover" alt="PyPI version"></a>
@@ -515,29 +515,23 @@ results = await client.bulk_write(builder.build()).to_list()
 
 ## Sessions and transactions
 
-Sessions and transactions are not context managers. Start transactions
-synchronously; await commit/abort and explicitly end sessions.
+Use a session context manager for cleanup and a transaction context manager to
+commit on success or abort on error.
+Pass `transaction=tx` to every operation that should be part of the transaction.
 
 ```python
 orders = await client.demo.orders.create_if_not_exists()
-session = await client.start_session()
-try:
-    session.start_transaction()
-    await orders.insert_one({"status": "created"}, session=session)
-    await orders.insert_one({"status": "queued"}, session=session)
-    await session.commit_transaction()
-finally:
-    try:
-        await session.close()
-    finally:
-        await client.end_sessions([session])
+async with await client.start_session() as session:
+    async with session.start_transaction() as tx:
+        await orders.insert_one({"status": "created"}, transaction=tx)
+        await orders.insert_one({"status": "queued"}, transaction=tx)
 ```
 
-- Pass the same session to every participating operation; it must belong to the same client.
+- `transaction=` replaces the public `session=` argument. Use the transaction with its owning client and consume or close transactional cursors inside the block.
 - Reads require an effective `ReadPreference("primary")`. Override transaction read cursors if the client default is non-primary.
 - `start_transaction(options=...)` stores options locally but does not apply them to commands.
 - Empty transactions commit/abort locally without sending a transaction command.
-- `session.close()` aborts an unfinished transaction and clears its server pin; it does not replace `end_sessions()`.
+- Exiting the session block is equivalent to `await session.close()`: it aborts any unfinished transaction and sends `endSessions`. Use `await client.end_sessions([session_a, session_b])` to close multiple sessions in one batch. Do not reuse a closed session.
 - There is no automatic transaction retry wrapper. Inspect `OperationFailure.is_transient_transaction_error` and `.is_unknown_commit_result` for application-controlled retries.
 - An unknown commit result retains the transaction number and server pin for explicit commit retry. The cleanup example above does not implement retries.
 
@@ -628,14 +622,14 @@ at a `mongos` router on a disposable cluster.
 
 ### Test coverage
 
-The badge is a snapshot of **90.9% line coverage** for `kover` at `e2c16b3`,
-measured with the unit and functional suites and the GridFS integration tests.
-With MongoDB running, reproduce the measurement with:
+The badge is a snapshot of **92.4% line coverage** for `kover` (3,676 of
+3,979 executable lines), measured with the full test suite, including
+integration tests on a MongoDB 8.2.1 replica set. With a disposable MongoDB
+deployment configured as described above, reproduce the measurement with:
 
 ```bash
 KOVER_RUN_INTEGRATION=1 uv run --with coverage python -m coverage run \
-  --source=kover -m pytest tests/unit tests/functional \
-  tests/integration/test_gridfs.py -q
+  --source=kover -m pytest tests -q
 uv run --with coverage python -m coverage report --precision=1
 ```
 

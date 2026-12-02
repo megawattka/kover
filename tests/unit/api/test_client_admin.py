@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+from asyncio import CancelledError
 from unittest.mock import AsyncMock
 
 import pytest
 
 from kover.client import Kover
+from kover.exceptions import InvalidOperationError
+from kover.models.address import Address
 from kover.models.concerns import ReadConcern, WriteConcern
 from kover.models.replica_set import ReplicaSetConfig
+from kover.session import Session
 
 
 def make_client() -> tuple[Kover, AsyncMock]:
@@ -124,14 +128,97 @@ async def test_sessions_ownership_is_validated() -> None:
     assert executor.execute.await_args.args[0] == {
         "endSessions": [session.document],
     }
+    assert session.closed
+    with pytest.raises(InvalidOperationError, match="closed session"):
+        await client.refresh_sessions([session])
     foreign_executor = AsyncMock()
     foreign_executor.execute.return_value = {"id": {"id": "foreign"}}
     foreign_client = Kover(foreign_executor)
     with pytest.raises(ValueError, match="foreign"):
         await client.refresh_sessions([await foreign_client.start_session()])
+    local = await client.start_session()
+    local.start_transaction()
+    foreign = await foreign_client.start_session()
     executor.execute.reset_mock()
     with pytest.raises(ValueError, match="foreign"):
-        await client.end_sessions([await foreign_client.start_session()])
+        await client.end_sessions([local, foreign])
+    assert not local.closed
+    assert local.in_transaction
     executor.execute.assert_not_awaited()
     await client.close()
     await foreign_client.close()
+
+
+async def test_end_sessions_aborts_then_sends_one_batch() -> None:
+    client, executor = make_client()
+    first = Session({"id": "first"}, client, executor=executor)
+    second = Session({"id": "second"}, client, executor=executor)
+    tx = first.start_transaction()
+    first.mark_transaction_started()
+    first.pin_server(Address(host="db"))
+
+    await client.end_sessions([first, second, first])
+    assert first.closed
+    assert second.closed
+    assert not tx.active
+    assert first.pinned_server_address is None
+    await first.close()
+    await client.end_sessions([first, second])
+    await client.end_sessions([])
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
+        {"abortTransaction": 1.0},
+        {"endSessions": [first.document, second.document]},
+    ]
+    assert executor.execute.await_args_list[0].kwargs["session"] is first
+    assert executor.execute.await_args_list[1].kwargs["session"] is None
+
+
+@pytest.mark.parametrize("end_fails", [False, True])
+async def test_end_sessions_still_sends_batch_after_abort_failure(
+    *,
+    end_fails: bool,
+) -> None:
+    client, executor = make_client()
+    first = Session({"id": "first"}, client, executor=executor)
+    second = Session({"id": "second"}, client, executor=executor)
+    first.start_transaction()
+    first.mark_transaction_started()
+    abort_error = OSError("abort failed")
+    end_error = OSError("end failed")
+    executor.execute.side_effect = [
+        abort_error,
+        end_error if end_fails else {"ok": 1},
+    ]
+
+    if end_fails:
+        with pytest.raises(
+            ExceptionGroup,
+            match="Failed to end sessions",
+        ) as caught:
+            await client.end_sessions([first, second])
+        assert caught.value.exceptions == (abort_error, end_error)
+    else:
+        with pytest.raises(OSError, match="abort failed") as abort_caught:
+            await client.end_sessions([first, second])
+        assert abort_caught.value is abort_error
+    assert first.closed
+    assert second.closed
+    assert executor.execute.await_args.args[0] == {
+        "endSessions": [first.document, second.document],
+    }
+
+
+async def test_end_sessions_preserves_cancellation_if_cleanup_fails() -> None:
+    client, executor = make_client()
+    session = Session({"id": "session"}, client, executor=executor)
+    session.start_transaction()
+    session.mark_transaction_started()
+    cancellation = CancelledError()
+    executor.execute.side_effect = [cancellation, OSError("end failed")]
+
+    with pytest.raises(CancelledError) as caught:
+        await session.close()
+
+    assert caught.value is cancellation
+    assert "end failed" in cancellation.__notes__[-1]
+    assert session.closed

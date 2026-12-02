@@ -1,3 +1,4 @@
+from .errors import raise_exceptions
 from .mappings import (
     ExcludeIfNone,
     chain,
@@ -17,5 +18,6 @@ __all__ = (
     "filter_non_null",
     "get_hello_payload",
     "maybe_to_dict",
+    "raise_exceptions",
     "raw_decoder",
 )

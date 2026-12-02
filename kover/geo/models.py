@@ -25,9 +25,7 @@ Latitude = Annotated[
     Field(ge=-90, le=90, allow_inf_nan=False),
 ]
 Altitude = Annotated[StrictFloat, Field(allow_inf_nan=False)]
-Position = (
-    tuple[Longitude, Latitude] | tuple[Longitude, Latitude, Altitude]
-)
+Position = tuple[Longitude, Latitude] | tuple[Longitude, Latitude, Altitude]
 _POSITION_3D_LENGTH = 3
 LineCoordinates = Annotated[list[Position], Field(min_length=2)]
 

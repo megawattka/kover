@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .models import WriteConcern
     from .models.address import Address
     from .models.read_preference import ReadPreference
-    from .session import Session
+    from .session import Transaction
 
 
 @classrepr("name", "client")
@@ -307,7 +307,7 @@ class Database:
         doc: dict[str, Any],
         /,
         *,
-        session: Session | None = None,
+        transaction: Transaction | None = None,
         write_concern: WriteConcern | None = None,
         read_preference: ReadPreference | None = None,
         server_address: Address | None = None,
@@ -317,7 +317,7 @@ class Database:
 
         Parameters
             doc : The command document to send.
-            session : An optional logical session.
+            transaction : An optional active transaction.
             write_concern : Optional write concern override for the operation.
             read_preference : Optional read routing override.
             server_address : Source address for cursor continuation commands.
@@ -326,17 +326,10 @@ class Database:
         Returns:
             The response from the database.
 
-        Raises:
-            ValueError: if clients are different
-
         """
-        if session is not None and session.client is not self.client:
-            msg = "Session belongs to a different client"
-            raise ValueError(msg)
-
         return await self.client.command(
             doc=doc,
-            session=session,
+            transaction=transaction,
             database=self.name,
             write_concern=write_concern,
             read_preference=read_preference,

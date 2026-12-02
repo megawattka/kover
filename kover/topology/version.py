@@ -29,6 +29,7 @@ class TopologyVersion(BaseModel):
         """
         if previous is None or self.process_id != previous.process_id:
             return 1
+
         return (self.counter > previous.counter) - (
             self.counter < previous.counter
         )

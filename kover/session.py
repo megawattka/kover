@@ -2,37 +2,85 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Self
 
 from elune import Int64
 
-from .exceptions import OperationFailure
-from .models.tx_state import TxnState
+from ._utils import classrepr
+from .exceptions import InvalidOperationError, OperationFailure
+from .models import TxnState
+from .transaction import Transaction
 
 if TYPE_CHECKING:
+    from types import TracebackType
+
     from .client import Kover
+    from .execution.protocols import ICommandExecutor
     from .models.address import Address
 
 NO_SUCH_TRANSACTION: Final[int] = 251
 
 
+@classrepr("lsid", "tx_number", "closed")
 class Session:
     """A logical MongoDB session that owns no socket."""
 
-    def __init__(self, document: dict[str, Any], client: Kover) -> None:
+    def __init__(
+        self,
+        document: dict[str, Any],
+        client: Kover,
+        *,
+        executor: ICommandExecutor,
+    ) -> None:
         self.document = document
         self.client = client
+        self._executor = executor
         self._transaction_number = Int64(-1)
         self._state = TxnState.NONE
         self._transaction_options: dict[str, Any] | None = None
         self._pinned_server: Address | None = None
+        self._closed = False
+        self._entered = False
 
-    def __repr__(self) -> str:
-        session_id = self.document["id"]
-        return f"Session(id={session_id.hex()}, tx_id={self.tx_id})"
+    async def __aenter__(self) -> Self:
+        self._ensure_open()
+        if self._entered:
+            msg = "Session context cannot be entered twice"
+            raise InvalidOperationError(msg)
+        self._entered = True
+        return self
+
+    async def __aexit__(
+        self,
+        _exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        _traceback: TracebackType | None,
+    ) -> None:
+        try:
+            await self.close()
+        except BaseException as exc:
+            if exc_value is None:
+                raise
+            exc_value.add_note(f"Session close failed: {exc!r}")
+            raise exc_value from exc
 
     @property
-    def tx_id(self) -> Int64:
+    def closed(self) -> bool:
+        """Whether the session has been closed locally."""
+        return self._closed
+
+    def _ensure_open(self) -> None:
+        if self.closed:
+            msg = "Session is closed"
+            raise InvalidOperationError(msg)
+
+    @property
+    def lsid(self) -> str:
+        """Transaction id."""
+        return self.document["id"].hex()
+
+    @property
+    def tx_number(self) -> Int64:
         """Latest transaction number."""
         return self._transaction_number
 
@@ -68,7 +116,10 @@ class Session:
         """Remove the server pin."""
         self._pinned_server = None
 
-    def start_transaction(self, options: dict[str, Any] | None = None) -> None:
+    def start_transaction(
+        self,
+        options: dict[str, Any] | None = None,
+    ) -> Transaction:
         """Start locally, without checking out a connection.
 
         A session supports one active transaction at a time, but can start
@@ -79,10 +130,14 @@ class Session:
             options: Transaction options document reserved for future use.
                 Currently stored locally, not applied to commands.
 
+        Returns:
+            The transaction handle, also usable as an async context manager.
+
         Raises:
             ValueError: if transaction already has been started.
 
         """
+        self._ensure_open()
         if self.in_transaction or self._state is TxnState.COMMITTING:
             msg = "Session already has an active transaction"
             raise ValueError(msg)
@@ -90,6 +145,7 @@ class Session:
         self._transaction_number = Int64(self._transaction_number + 1)
         self._transaction_options = options
         self._state = TxnState.STARTING
+        return Transaction(self)
 
     async def commit_transaction(
         self,
@@ -105,6 +161,7 @@ class Session:
             OperationFailure: Reraised from .request.
 
         """
+        self._ensure_open()
         if self._state is TxnState.COMMITTED:
             return
 
@@ -122,10 +179,8 @@ class Session:
 
         self._state = TxnState.COMMITTING
         try:
-            await self.client.command(
-                {
-                    "commitTransaction": 1.0,
-                },
+            await self._executor.execute(
+                {"commitTransaction": 1.0},
                 session=self,
                 deadline=deadline,
             )
@@ -153,6 +208,7 @@ class Session:
                 other than NoSuchTransaction.
 
         """
+        self._ensure_open()
         if self._state is TxnState.ABORTED:
             return
 
@@ -169,7 +225,7 @@ class Session:
             raise ValueError(msg)
 
         try:
-            await self.client.command(
+            await self._executor.execute(
                 {"abortTransaction": 1.0},
                 session=self,
                 deadline=deadline,
@@ -190,6 +246,7 @@ class Session:
             Whether this command starts the transaction.
 
         """
+        self._ensure_open()
         document["lsid"] = self.document
         if self._state not in {
             TxnState.STARTING,
@@ -222,9 +279,27 @@ class Session:
         if self._state is TxnState.STARTING:
             self._state = TxnState.IN_PROGRESS
 
-    async def close(self) -> None:
-        """Close the session and clear transaction metadata."""
-        if self.in_transaction or self._state is TxnState.COMMITTING:
-            await self.abort_transaction()
+    async def close(self, *, end_on_server: bool = True) -> None:
+        """Abort an unfinished transaction and end this logical session.
 
-        self.unpin_server()
+        The session cannot be reused, even if server cleanup fails. Calling
+        close again is a no-op.
+
+        Args:
+            end_on_server: Send ``endSessions``. The client disables this when
+                it sends one command for a batch of locally closed sessions.
+        """
+        if self._closed:
+            return
+
+        if end_on_server:
+            await self.client.end_sessions([self])
+            return
+
+        try:
+            if self.in_transaction or self._state is TxnState.COMMITTING:
+                await self.abort_transaction()
+        finally:
+            self.unpin_server()
+            self._transaction_options = None
+            self._closed = True
