@@ -13,43 +13,128 @@
 
 <p align="center">
   <strong>Async MongoDB driver for Python with first-class Pydantic support.</strong><br>
-  Save, validate, find, update, and delete data with typed models or dictionaries.
+  Store and retrieve validated Pydantic models in MongoDB without maintaining
+  manual serialization and deserialization code or adding a separate ODM layer.
 </p>
 
-For example, define a `User` model, save a user to the database, and read it
-back as a `User` object with validated fields and editor autocomplete.
+Kover integrates Pydantic directly into an independent async MongoDB driver.
+Insert `Document` models, retrieve validated model instances, or use ordinary
+dictionaries when typed documents are not needed. It is a Python library, not a
+database, a web framework, or a full ODM. It has its own API and is not a
+drop-in replacement for PyMongo or Motor.
 
-Use it for async applications such as a FastAPI backend storing users,
-products, or messages. It requires Python **3.12+** and Pydantic **v2**.
+- **Native async driver** — uses `asyncio` streams and MongoDB's wire protocol
+  directly, without PyMongo or Motor dependencies.
+- **Pydantic integration** — insert `Document` models directly and retrieve
+  validated model instances.
+- **Typed document results** — use `cls=User` for typed results and editor
+  autocomplete; filters remain ordinary MongoDB query dictionaries.
+- **Flexible document handling** — work with typed models or plain dictionaries.
+- **MongoDB schema validation** — generate collection validators from Pydantic
+  models.
+- **MongoDB connectivity** — replica-set discovery, per-server connection pools,
+  server monitoring, sessions, and transactions.
 
-### Where does Kover fit?
+Kover fits async applications, including FastAPI services, that want
+driver-level MongoDB operations with Pydantic-based documents. You still need a
+running MongoDB deployment, either locally or hosted.
 
-```text
-Your Python application (for example, a FastAPI backend)
-    → Kover (validates models and sends database requests)
-    → MongoDB (stores your data)
+## Installation
+
+Kover requires Python **3.12+** and Pydantic **v2**. Install it using pip:
+
+```bash
+pip install kover
 ```
 
-- **A MongoDB driver:** connects your application to MongoDB and runs database
-  operations asynchronously with `await`. No PyMongo or Motor dependency.
-- **Pydantic integration:** define the shape of your data with Python classes,
-  validate it, and read database results back as model instances. Plain
-  dictionaries work too.
-- **Optional database-side validation:** generate MongoDB validation rules
-  from your models so the database can reject invalid documents too.
+Or using uv:
 
-Kover is a Python library, **not a database or a web framework**. You still
-need a running MongoDB server, locally or hosted. It has its own API; it is
-not a drop-in replacement for PyMongo or Motor.
+```bash
+uv add kover
+# Optional Snappy and Zstandard compression:
+uv add "kover[snappy,zstd]"
+```
 
-Want to see it in an API? See the
-[complete FastAPI CRUD application](https://github.com/megawattka/kover-fastapi-crud).
+## Quick start
+
+With MongoDB running at `127.0.0.1:27017`, save this as `main.py` and run
+`python main.py`:
+
+```python
+import asyncio
+
+from pydantic import Field
+
+from kover import Document, from_uri
+
+
+class User(Document):
+    name: str
+    age: int = Field(ge=0)
+
+
+async def main() -> None:
+    async with await from_uri("mongodb://127.0.0.1:27017/") as client:
+        users = client.demo.users
+
+        user_id = await users.insert_one(User(name="Maksim", age=22))
+        user = await users.find_one({"_id": user_id}, cls=User)
+
+        if user is not None:
+            print(user.name, user.age)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+**Expected output:**
+
+```text
+Maksim 22
+```
+
+`Document` extends Pydantic's `BaseModel`. Pydantic validates data when a `User`
+is constructed, `insert_one()` accepts the model directly, and
+`find_one(..., cls=User)` validates the stored document back into a `User`.
+There is no need to call `model_dump()` before inserting or
+`model_validate()` after this query. `insert_one()` returns the document's
+`_id` (generated when absent); it does not assign that ID back to the input
+model. Omit `cls` to receive a dictionary, or pass a dictionary to
+`insert_one()` when a typed model is not needed. Each run of the example inserts
+a new user.
+
+Pydantic validation happens before any database request:
+
+```python
+User(name="Maksim", age=-1)
+```
+
+This raises `pydantic.ValidationError`. It is application-side validation;
+to enforce rules inside MongoDB as well, see
+[MongoDB schema validation](#mongodb-schema-validation).
+
+For a complete application, see the
+[FastAPI CRUD example](https://github.com/megawattka/kover-fastapi-crud).
+
+## How Kover compares
+
+[PyMongo Async](https://pymongo.readthedocs.io/en/stable/api/pymongo/asynchronous/index.html)
+(`AsyncMongoClient`) is the official, general-purpose asynchronous API of
+MongoDB's PyMongo driver. Applications can integrate Pydantic themselves, for
+example by calling `model_dump()` before writes and `model_validate()` on query
+results. Kover instead builds that model conversion into its collection API
+while remaining a driver rather than a full ODM.
+
+Kover can be a good fit when you use async Python, make Pydantic models central
+to your application, and prefer direct driver-level operations over an ODM.
 
 ## Contents
 
-- [Capabilities and requirements](#capabilities-and-requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [How Kover compares](#how-kover-compares)
+- [Capabilities and requirements](#capabilities-and-requirements)
 - [Connections and routing](#connections-and-routing)
 - [SDAM and server monitoring](#sdam-and-server-monitoring)
 - [Typed documents and BSON](#typed-documents-and-bson)
@@ -90,78 +175,16 @@ Runtime dependencies:
 
 Kover uses [Elune](https://github.com/megawattka/elune) for BSON serialization.
 
-## Installation
-
-Install Kover using pip:
-
-```bash
-pip install kover
-```
-
-Or using uv:
-
-```bash
-uv add kover
-# Optional Snappy and Zstandard compression:
-uv add "kover[snappy,zstd]"
-```
-
-## Quick start
-
-With MongoDB running at `127.0.0.1:27017`, save this as `main.py` and run
-`python main.py`. This example defines a user, saves it, and reads it back:
-
-```python
-import asyncio
-
-from pydantic import Field
-
-from kover import Document, from_uri
-
-
-class User(Document):
-    name: str
-    age: int = Field(ge=0)
-
-
-async def main() -> None:
-    async with await from_uri("mongodb://127.0.0.1:27017/") as client:
-        # .get_database and .get_collection are also exists
-        users = client.demo.users
-
-        # Validate the data with Pydantic, then save it to MongoDB.
-        user = User(name="Maksim", age=21)
-        user_id = await users.insert_one(user)
-
-        # Read it back as a User object rather than a dictionary.
-        user = await users.find_one({"_id": user_id}, cls=User)
-        if user is not None:
-            print(user.name, user.age)  # Maksim 21
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
-
-`User(name="Maksim", age=-1)` raises a Pydantic validation error before any
-database request. `cls=User` also validates documents when reading them back.
-To enforce rules inside MongoDB itself, see
-[MongoDB schema validation](#mongodb-schema-validation).
-
-You can also pass dictionaries to `insert_one()` and omit `cls` when querying
-to receive dictionaries instead. Each run of this example inserts a new user.
-
-`from_uri()` and `make_client()` are **module-level factory functions** returning
-a `Kover` client. They are not methods on the `Kover` class. Factories perform
-initial server selection and start SDAM monitoring; application connections are
-opened lazily in per-server pools.
-
-The remaining asynchronous snippets belong inside an async function. Unless a
-snippet creates its own client, it assumes an open `client` and reuses models
-and collection handles introduced earlier. Close clients with `async with`
-or `await client.close()` when finished.
-
 ## Connections and routing
+
+`from_uri()` and `make_client()` are **module-level factory functions** that
+return a `Kover` client; they are not methods on the `Kover` class. Both are
+asynchronous, perform initial server selection, and start SDAM monitoring before
+returning the client. Application connections are opened lazily in per-server
+pools. Close clients with `async with` or `await client.close()`.
+
+Unless a snippet creates its own client, the remaining asynchronous examples
+assume an open `client` and run inside an async function.
 
 ### Explicit configuration
 
