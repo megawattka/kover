@@ -58,7 +58,7 @@ uv add "kover[snappy,zstd]"
 
 ## Quick start
 
-With MongoDB running at `127.0.0.1:27017`, save this as `main.py` and run
+Start MongoDB on `127.0.0.1:27017`, save this as `main.py`, and run
 `python main.py`:
 
 ```python
