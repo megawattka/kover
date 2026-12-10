@@ -3,6 +3,7 @@
 </h1>
 
 <p align="center">
+  <a href="https://deepwiki.com/megawattka/kover"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   <a href="https://github.com/megawattka/kover/actions/workflows/actions.yml"><img src="https://img.shields.io/github/actions/workflow/status/megawattka/kover/actions.yml?label=build" alt="Build status"></a>
   <a href="#test-coverage"><img src="https://img.shields.io/badge/coverage-92.4%25-brightgreen" alt="Line coverage snapshot: 92.4%"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/megawattka/kover" alt="License"></a>
