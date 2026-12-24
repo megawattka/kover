@@ -79,7 +79,6 @@ from .topology import (
     TopologyType,
     TopologyVersion,
 )
-from .transaction import Transaction
 
 __all__ = (
     "Address",
@@ -136,7 +135,6 @@ __all__ = (
     "TopologyMonitor",
     "TopologyType",
     "TopologyVersion",
-    "Transaction",
     "Transport",
     "TxnState",
     "Update",

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .models import WriteConcern
     from .models.address import Address
     from .models.read_preference import ReadPreference
-    from .session import Transaction
+    from .session import Session
 
 
 @classrepr("name", "client")
@@ -307,7 +307,7 @@ class Database:
         doc: dict[str, Any],
         /,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
         write_concern: WriteConcern | None = None,
         read_preference: ReadPreference | None = None,
         server_address: Address | None = None,
@@ -329,7 +329,7 @@ class Database:
         """
         return await self.client.command(
             doc=doc,
-            transaction=transaction,
+            session=session,
             database=self.name,
             write_concern=write_concern,
             read_preference=read_preference,

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from kover.client import Kover
+from kover.exceptions import InvalidOperationError
 from kover.execution.executor import CommandExecutor
 from kover.execution.protocols import ICommandExecutor
 from kover.models.address import Address
@@ -35,7 +36,7 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
     concern = WriteConcern(w=2)
     client = Kover(executor, write_concern=concern)
     session = Session({"id": "session"}, client, executor=executor)
-    tx = session.start_transaction()
+    session.start_transaction()
     preference = ReadPreference(mode="nearest")
     command = {"insert": "items"}
 
@@ -43,7 +44,7 @@ async def test_command_delegates_without_preparing_or_copying_document() -> (
         await client.command(
             command,
             database="shop",
-            transaction=tx,
+            session=session,
             deadline=42,
             read_preference=preference,
             server_address=address,
@@ -81,16 +82,49 @@ async def test_command_uses_operation_override_and_updated_default() -> None:
     )
 
 
-async def test_foreign_transaction_is_rejected_before_execution() -> None:
+async def test_foreign_session_is_rejected_before_execution() -> None:
     executor = AsyncMock(spec=ICommandExecutor)
     client = Kover(executor)
     foreign_executor = AsyncMock(spec=ICommandExecutor)
     foreign = Kover(foreign_executor)
     session = Session({}, foreign, executor=foreign_executor)
-    tx = session.start_transaction()
     with pytest.raises(ValueError, match="different client"):
-        await client.command({"ping": 1}, transaction=tx)
+        await client.command({"ping": 1}, session=session)
     executor.execute.assert_not_awaited()
+
+
+async def test_closed_session_is_rejected_before_execution() -> None:
+    executor = AsyncMock(spec=ICommandExecutor)
+    client = Kover(executor)
+    session = Session({}, client, executor=executor)
+    await session.close(end_on_server=False)
+    with pytest.raises(InvalidOperationError, match="Session is closed"):
+        await client.command({"ping": 1}, session=session)
+    executor.execute.assert_not_awaited()
+
+
+def test_operation_signatures_only_accept_session() -> None:
+    client = Kover(AsyncMock(spec=ICommandExecutor))
+    collection = client.shop.items
+    operations = (
+        client.command,
+        client.command_with_addr,
+        client.bulk_write,
+        client.shop.command,
+        collection.insert_one,
+        collection.insert_many,
+        collection.update,
+        collection.delete,
+        collection.find_one,
+        collection.find,
+        collection.aggregate,
+        collection.distinct,
+        collection.count,
+    )
+    for operation in operations:
+        parameters = inspect.signature(operation).parameters
+        assert "session" in parameters
+        assert "transaction" not in parameters
 
 
 async def test_context_manager_closes_executor_and_propagates_errors() -> None:
@@ -155,13 +189,14 @@ async def test_client_executor_pipeline_prepares_write_concern(
     executor = CommandExecutor(selector=selector, pools=pools)
     client = Kover(executor, write_concern=WriteConcern(w=2))
     session = Session({"id": "session"}, client, executor=executor)
-    tx = session.start_transaction() if transaction else None
+    if transaction:
+        session.start_transaction()
     original = command.copy()
 
     reply, addr = await client.command_with_addr(
         command,
         write_concern=explicit,
-        transaction=tx,
+        session=session,
     )
 
     assert isinstance(reply, dict)
@@ -171,11 +206,14 @@ async def test_client_executor_pipeline_prepares_write_concern(
     prepared = pool.execute.await_args.args[0]
     assert prepared.get("writeConcern") == expected
     assert command == original
-    if tx is not None:
+    assert prepared["lsid"] == session.document
+    if transaction:
         assert prepared["startTransaction"] is True
-        assert prepared["lsid"] == session.document
         assert session.state is TxnState.IN_PROGRESS
         assert session.pinned_server_address == address
+    else:
+        for field in ("startTransaction", "txnNumber", "autocommit"):
+            assert field not in prepared
     await client.close()
     pools.close.assert_awaited_once_with()
 

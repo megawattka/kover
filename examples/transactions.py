@@ -33,13 +33,10 @@ async def main() -> None:
         identifier = ObjectId()
         doc: dict[str, Any] = {"_id": identifier, "name": "John", "age": 30}
         try:
-            async with (
-                await client.start_session() as session,
-                session.start_transaction() as tx,
-            ):
-                await collection.insert_one(doc, transaction=tx)
+            async with await client.start_session(start_tx=True) as session:
+                await collection.insert_one(doc, session=session)
                 # The duplicate key error triggers abort on exit.
-                await collection.insert_one(doc, transaction=tx)
+                await collection.insert_one(doc, session=session)
         except OperationFailure as exc:
             if exc.code != DUPLICATE_KEY:
                 raise

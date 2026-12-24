@@ -14,11 +14,17 @@ from kover.models.tx_state import TxnState
 from kover.session import Session
 
 
-def make_session() -> tuple[Session, AsyncMock]:
+def make_session(*, start_tx: bool = False) -> tuple[Session, AsyncMock]:
     executor = AsyncMock()
     executor.execute.return_value = ({"ok": 1}, Address(host="db"))
     client = Kover(executor)
-    return Session({"id": "session"}, client, executor=executor), executor
+    session = Session(
+        {"id": "session"},
+        client,
+        executor=executor,
+        start_tx=start_tx,
+    )
+    return session, executor
 
 
 def test_transaction_state_and_metadata_lifecycle() -> None:
@@ -80,13 +86,13 @@ async def test_failed_first_tx_command_retries_start_metadata() -> None:
     executor = CommandExecutor(selector=selector, pools=pools)
     client = Kover(executor)
     session = Session({"id": "session"}, client, executor=executor)
-    tx = session.start_transaction()
+    session.start_transaction()
 
     with pytest.raises(OSError, match="network unavailable") as caught:
         await session.client.command(
             {"insert": "items", "documents": [{"value": 1}]},
             database="shop",
-            transaction=tx,
+            session=session,
         )
 
     assert caught.value is error
@@ -94,7 +100,7 @@ async def test_failed_first_tx_command_retries_start_metadata() -> None:
     await session.client.command(
         {"insert": "items", "documents": [{"value": 1}]},
         database="shop",
-        transaction=tx,
+        session=session,
     )
     assert pool.execute.await_args_list[0].args[0]["startTransaction"] is True
     assert pool.execute.await_args_list[1].args[0]["startTransaction"] is True
@@ -338,32 +344,30 @@ async def test_empty_transaction_finishes_without_sending_commands(
     await session.client.close()
 
 
-async def test_transaction_context_commits_and_cannot_be_reentered() -> None:
-    session, executor = make_session()
-    async with session.start_transaction() as tx:
-        assert tx.active
+async def test_session_context_commits_and_closes() -> None:
+    session, executor = make_session(start_tx=True)
+    async with session:
+        assert session.in_transaction
         session.mark_transaction_started()
 
-    assert not tx.active
+    assert session.closed
     assert session.state is TxnState.COMMITTED
-    executor.execute.assert_awaited_once_with(
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
         {"commitTransaction": 1.0},
-        session=session,
-        deadline=None,
-    )
-
-    with pytest.raises(InvalidOperationError, match="cannot be entered twice"):
-        async with tx:
-            pytest.fail("A transaction context was reused")
+        {"endSessions": [session.document]},
+    ]
 
 
 async def test_empty_transaction_context_finishes_locally() -> None:
-    session, executor = make_session()
-    async with session.start_transaction() as tx:
-        assert tx.active
+    session, executor = make_session(start_tx=True)
+    async with session:
+        assert session.in_transaction
 
+    assert session.closed
     assert session.state is TxnState.COMMITTED
-    executor.execute.assert_not_awaited()
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
+        {"endSessions": [session.document]},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -376,12 +380,15 @@ async def test_transaction_context_aborts_and_preserves_body_error(
     *,
     abort_fails: bool,
 ) -> None:
-    session, executor = make_session()
+    session, executor = make_session(start_tx=True)
     if abort_fails:
-        executor.execute.side_effect = OSError("cleanup failed")
+        executor.execute.side_effect = [
+            OSError("cleanup failed"),
+            ({"ok": 1}, Address(host="db")),
+        ]
 
     async def fail_inside_transaction() -> None:
-        async with session.start_transaction():
+        async with session:
             session.mark_transaction_started()
             raise error
 
@@ -393,14 +400,14 @@ async def test_transaction_context_aborts_and_preserves_body_error(
         assert isinstance(error.__cause__, OSError)
         assert "cleanup failed" in error.__notes__[-1]
     assert session.state is TxnState.ABORTED
-    executor.execute.assert_awaited_once_with(
+    assert session.closed
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
         {"abortTransaction": 1.0},
-        session=session,
-        deadline=None,
-    )
+        {"endSessions": [session.document]},
+    ]
 
 
-async def test_transaction_context_leaves_unknown_commit_for_retry() -> None:
+async def test_manual_unknown_commit_can_be_retried_before_close() -> None:
     session, executor = make_session()
     error = OperationFailure(
         91,
@@ -409,20 +416,20 @@ async def test_transaction_context_leaves_unknown_commit_for_retry() -> None:
     )
     executor.execute.side_effect = [error, ({"ok": 1}, Address(host="db"))]
     address = Address(host="db")
-    tx = session.start_transaction()
-
-    async def run_transaction() -> None:
-        async with tx:
-            session.mark_transaction_started()
-            session.pin_server(address)
+    session.start_transaction()
+    session.mark_transaction_started()
+    session.pin_server(address)
 
     with pytest.raises(OperationFailure) as caught:
-        await run_transaction()
+        await session.commit_transaction()
 
     assert caught.value is error
-    assert not tx.active
+    assert not session.in_transaction
     assert session.state is TxnState.COMMITTING
     assert session.pinned_server_address == address
+    assert executor.execute.await_count == 1
+    with pytest.raises(InvalidOperationError, match="committing"):
+        await session.client.command({"find": "items"}, session=session)
     assert executor.execute.await_count == 1
     await session.commit_transaction()
     assert session.state is TxnState.COMMITTED
@@ -433,26 +440,46 @@ async def test_transaction_context_leaves_unknown_commit_for_retry() -> None:
     ]
 
 
-async def test_finished_transaction_cannot_run_in_the_next_transaction() -> (
-    None
-):
-    session, executor = make_session()
-    async with session.start_transaction() as old_tx:
-        assert old_tx.active
-    async with session.start_transaction():
-        with pytest.raises(InvalidOperationError, match="no longer active"):
-            await session.client.command({"find": "items"}, transaction=old_tx)
-    executor.execute.assert_not_awaited()
+async def test_auto_commit_error_survives_session_close_failure() -> None:
+    session, executor = make_session(start_tx=True)
+    error = OperationFailure(
+        91,
+        "commit outcome unknown",
+        labels=frozenset({"UnknownTransactionCommitResult"}),
+    )
+    executor.execute.side_effect = [
+        error,
+        ({"ok": 1}, Address(host="db")),
+        OSError("end failed"),
+    ]
+
+    async def run_transaction() -> None:
+        async with session:
+            session.mark_transaction_started()
+
+    with pytest.raises(OperationFailure) as caught:
+        await run_transaction()
+
+    assert caught.value is error
+    assert "end failed" in error.__notes__[-1]
+    assert session.closed
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
+        {"commitTransaction": 1.0},
+        {"abortTransaction": 1.0},
+        {"endSessions": [session.document]},
+    ]
 
 
-async def test_old_context_does_not_finalize_a_new_transaction() -> None:
-    session, executor = make_session()
-    async with session.start_transaction() as old_tx:
+async def test_context_does_not_commit_a_replacement_transaction() -> None:
+    session, executor = make_session(start_tx=True)
+    async with session:
         await session.abort_transaction()
-        new_tx = session.start_transaction()
+        session.start_transaction()
+        session.mark_transaction_started()
 
-    assert not old_tx.active
-    assert new_tx.active
-    assert session.state is TxnState.STARTING
-    await session.abort_transaction()
-    executor.execute.assert_not_awaited()
+    assert session.closed
+    assert session.state is TxnState.ABORTED
+    assert [call.args[0] for call in executor.execute.await_args_list] == [
+        {"abortTransaction": 1.0},
+        {"endSessions": [session.document]},
+    ]

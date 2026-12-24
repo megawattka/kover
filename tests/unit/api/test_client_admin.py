@@ -163,14 +163,14 @@ async def test_end_sessions_aborts_then_sends_one_batch() -> None:
     client, executor = make_client()
     first = Session({"id": "first"}, client, executor=executor)
     second = Session({"id": "second"}, client, executor=executor)
-    tx = first.start_transaction()
+    first.start_transaction()
     first.mark_transaction_started()
     first.pin_server(Address(host="db"))
 
     await client.end_sessions([first, second, first])
     assert first.closed
     assert second.closed
-    assert not tx.active
+    assert not first.in_transaction
     assert first.pinned_server_address is None
     await first.close()
     await client.end_sessions([first, second])

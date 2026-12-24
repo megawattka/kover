@@ -48,11 +48,11 @@ class SessionIntegrationTests(MongoTestCase):
 
     async def test_session_context_aborts_unfinished_transaction(self) -> None:
         async with await self.client.start_session() as session:
-            tx = session.start_transaction()
-            await self.collection.insert_one({"value": 1}, transaction=tx)
+            session.start_transaction()
+            await self.collection.insert_one({"value": 1}, session=session)
 
         assert session.closed
-        assert not tx.active
+        assert not session.in_transaction
         assert session.state is TxnState.ABORTED
         assert await self.collection.count() == 0
         with pytest.raises(InvalidOperationError, match="Session is closed"):
@@ -62,29 +62,29 @@ class SessionIntegrationTests(MongoTestCase):
         second = await self.enterAsyncContext(
             await self.client.start_session(),
         )
-        tx = self.session.start_transaction()
-        await self.collection.insert_one({"value": 1}, transaction=tx)
+        self.session.start_transaction()
+        await self.collection.insert_one({"value": 1}, session=self.session)
 
         await self.client.end_sessions([self.session, second])
         assert self.session.closed
         assert second.closed
-        assert not tx.active
+        assert not self.session.in_transaction
         assert await self.collection.count() == 0
 
     async def test_commit_with_transaction_cursor(self) -> None:
-        async with self.session.start_transaction() as tx:
+        async with await self.client.start_session(start_tx=True) as session:
             await self.collection.insert_many(
                 [{"value": value} for value in range(9)],
-                transaction=tx,
+                session=session,
             )
             async with (
-                self.collection.find(transaction=tx)
+                self.collection.find(session=session)
                 .sort({"value": 1})
                 .batch_size(2) as cursor
             ):
                 documents = await cursor.to_list()
                 assert [doc["value"] for doc in documents] == list(range(9))
-        assert self.session.state is TxnState.COMMITTED
+        assert session.state is TxnState.COMMITTED
         assert await self.collection.count() == 9
 
     async def test_empty_transactions_finish_and_session_can_be_reused(
@@ -99,31 +99,34 @@ class SessionIntegrationTests(MongoTestCase):
         await self.session.abort_transaction()
         assert self.session.state is TxnState.ABORTED
 
-        tx = self.session.start_transaction()
-        await self.collection.insert_one({"value": 1}, transaction=tx)
+        self.session.start_transaction()
+        await self.collection.insert_one({"value": 1}, session=self.session)
         await self.session.commit_transaction()
         assert await self.collection.count() == 1
 
     async def test_abort_and_reuse_session(self) -> None:
-        tx = self.session.start_transaction()
-        await self.collection.insert_one({"value": 1}, transaction=tx)
+        self.session.start_transaction()
+        await self.collection.insert_one({"value": 1}, session=self.session)
         await self.session.abort_transaction()
         assert self.session.state is TxnState.ABORTED
         assert await self.collection.find_one() is None
-        async with self.session.start_transaction() as tx:
-            await self.collection.insert_one({"value": 2}, transaction=tx)
+        self.session.start_transaction()
+        await self.collection.insert_one({"value": 2}, session=self.session)
+        await self.session.commit_transaction()
         assert await self.collection.count({"value": 2}) == 1
 
     async def test_duplicate_key_rolls_back_transaction(self) -> None:
         document = {"_id": "duplicate"}
 
+        session = await self.client.start_session(start_tx=True)
+
         async def insert_duplicate() -> None:
-            async with self.session.start_transaction() as tx:
-                await self.collection.insert_one(document, transaction=tx)
-                await self.collection.insert_one(document, transaction=tx)
+            async with session:
+                await self.collection.insert_one(document, session=session)
+                await self.collection.insert_one(document, session=session)
 
         with pytest.raises(OperationFailure) as caught:
             await insert_duplicate()
         assert caught.value.code == 11000
-        assert self.session.state is TxnState.ABORTED
+        assert session.state is TxnState.ABORTED
         assert await self.collection.count() == 0

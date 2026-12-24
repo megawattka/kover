@@ -16,7 +16,7 @@ from ._utils import (
 from .cursor import Cursor
 from .database import Database
 from .exceptions import InvalidOperationError
-from .models import BuildInfo, ReadConcern, WriteConcern
+from .models import BuildInfo, ReadConcern, TxnState, WriteConcern
 from .session import Session
 
 if TYPE_CHECKING:
@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from .models.address import Address
     from .models.read_preference import ReadPreference
     from .models.replica_set import ReplicaSetConfig
-    from .session import Transaction
 
 
 @classrepr("_write_concern", "_executor")  # ruff: ignore[too-many-public-methods]
@@ -99,7 +98,7 @@ class Kover:
         doc: dict[str, Any],
         *,
         database: str = "admin",
-        transaction: Transaction | None = None,
+        session: Session | None = None,
         write_concern: WriteConcern | None = None,
         deadline: float | None = None,
         read_preference: ReadPreference | None = None,
@@ -113,7 +112,7 @@ class Kover:
         reply, _ = await self.command_with_addr(
             doc,
             database=database,
-            transaction=transaction,
+            session=session,
             write_concern=write_concern,
             deadline=deadline,
             read_preference=read_preference,
@@ -126,7 +125,7 @@ class Kover:
         doc: dict[str, Any],
         *,
         database: str = "admin",
-        transaction: Transaction | None = None,
+        session: Session | None = None,
         write_concern: WriteConcern | None = None,
         deadline: float | None = None,
         read_preference: ReadPreference | None = None,
@@ -142,18 +141,19 @@ class Kover:
             The reply document and the address of the server that replied.
 
         Raises:
-            ValueError: If the transaction belongs to another client.
-            InvalidOperationError: If the transaction is no longer active.
+            ValueError: If the session belongs to another client.
+            InvalidOperationError: If the session is closed or committing.
 
         """
-        session = None
-        if transaction is not None:
-            session = transaction.session
+        if session is not None:
             if session.client is not self:
-                msg = "Transaction belongs to a different client"
+                msg = "Session belongs to a different client"
                 raise ValueError(msg)
-            if not transaction.active:
-                msg = "Transaction is no longer active"
+            if session.closed:
+                msg = "Session is closed"
+                raise InvalidOperationError(msg)
+            if session.state is TxnState.COMMITTING:
+                msg = "Session transaction is committing"
                 raise InvalidOperationError(msg)
 
         return await self._executor.execute(
@@ -174,7 +174,7 @@ class Kover:
         self,
         document: dict[str, Any],
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[dict[str, Any]]:
         """Execute a bulkWrite operation and return info about it.
 
@@ -188,7 +188,7 @@ class Kover:
             query=document,
             collection=collection,
             decoder=raw_decoder,
-            transaction=transaction,
+            session=session,
         )
 
     async def refresh_sessions(self, sessions: list[Session]) -> None:
@@ -246,8 +246,13 @@ class Kover:
 
         raise_exceptions(errors)
 
-    async def start_session(self) -> Session:
+    async def start_session(self, *, start_tx: bool = False) -> Session:
         """Start a new session.
+
+        Args:
+            start_tx: Start a transaction locally. In an async context, commit
+                it on normal exit; on error, attempt to abort it. The context
+                closes the session either way.
 
         Returns:
             An instance of the Session class representing the started session.
@@ -258,6 +263,7 @@ class Kover:
             document=req["id"],
             client=self,
             executor=self._executor,
+            start_tx=start_tx,
         )
 
     async def build_info(self) -> BuildInfo:

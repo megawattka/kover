@@ -253,17 +253,17 @@ async def test_transaction_reaches_find_get_more_and_kill() -> None:
             batch(20, [{"v": 2}]),
             {"ok": 1},
             {"ok": 1},
+            {"ok": 1},
         ],
     )
-    session = await client.start_session()
-    selector.select.reset_mock()
-    async with session.start_transaction() as tx:
-        cursor = client.shop.items.find(transaction=tx)
+    async with await client.start_session(start_tx=True) as session:
+        selector.select.reset_mock()
+        cursor = client.shop.items.find(session=session)
         await anext(cursor)
         await anext(cursor)
         await cursor.close()
 
-    calls = pools.for_server.return_value.execute.await_args_list[1:]
+    calls = pools.for_server.return_value.execute.await_args_list[1:-1]
     commands = [call.args[0] for call in calls]
     assert len(calls) == 4
     assert [next(iter(command)) for command in commands] == [
@@ -279,7 +279,8 @@ async def test_transaction_reaches_find_get_more_and_kill() -> None:
     assert all(command["autocommit"] is False for command in commands)
     assert commands[0]["startTransaction"] is True
     assert all("startTransaction" not in command for command in commands[1:])
-    assert selector.select.await_count == 1
+    assert selector.select.await_count == 2  # find and endSessions
+    assert session.closed
     await client.close()
 
 
@@ -292,22 +293,43 @@ async def test_cursor_cannot_run_after_its_transaction_finishes() -> None:
         ],
     )
     session = await client.start_session()
-    async with session.start_transaction() as tx:
-        lazy = client.shop.items.find(transaction=tx)
-        started = client.shop.items.find(transaction=tx)
-        assert await started.first() == {"v": 1}
+    session.start_transaction()
+    lazy = client.shop.items.find(session=session)
+    started = client.shop.items.find(session=session)
+    assert await started.first() == {"v": 1}
+    await session.commit_transaction()
 
-    async with session.start_transaction():
-        with pytest.raises(InvalidOperationError, match="no longer active"):
-            await lazy.to_list()
-        with pytest.raises(InvalidOperationError, match="no longer active"):
-            await started.first()
-        with pytest.raises(InvalidOperationError, match="no longer active"):
-            await anext(started)
-        await started.close()
+    with pytest.raises(InvalidOperationError, match="no longer active"):
+        await lazy.to_list()
+    session.start_transaction()
+    with pytest.raises(InvalidOperationError, match="no longer active"):
+        await lazy.to_list()
+    with pytest.raises(InvalidOperationError, match="no longer active"):
+        await started.first()
+    with pytest.raises(InvalidOperationError, match="no longer active"):
+        await anext(started)
+    await started.close()
+    await session.abort_transaction()
 
     calls = pools.for_server.return_value.execute.await_args_list
     assert len(calls) == 3
+    await client.close()
+
+
+async def test_plain_cursor_cannot_join_active_transaction() -> None:
+    _, client, _, pools = setup_cursor(
+        [{"id": {"id": "session"}}, batch(0, [{"v": 1}], first=True)],
+    )
+    session = await client.start_session()
+    cursor = client.shop.items.find(session=session)
+    session.start_transaction()
+    with pytest.raises(InvalidOperationError, match="outside the active"):
+        await cursor.first()
+    await session.abort_transaction()
+    assert await cursor.to_list() == [{"v": 1}]
+    command = pools.for_server.return_value.execute.await_args.args[0]
+    assert command["lsid"] == session.document
+    assert "txnNumber" not in command
     await client.close()
 
 

@@ -539,25 +539,24 @@ results = await client.bulk_write(builder.build()).to_list()
 
 ## Sessions and transactions
 
-Use a session context manager for cleanup and a transaction context manager to
-commit on success or abort on error.
-Pass `transaction=tx` to every operation that should be part of the transaction.
+Use `start_session(start_tx=True)` to commit on success or attempt an abort on
+error, then close the session. Pass `session=session` to every operation that
+should be part of the transaction.
 
 ```python
 orders = await client.demo.orders.create_if_not_exists()
-async with await client.start_session() as session:
-    async with session.start_transaction() as tx:
-        await orders.insert_one({"status": "created"}, transaction=tx)
-        await orders.insert_one({"status": "queued"}, transaction=tx)
+async with await client.start_session(start_tx=True) as session:
+    await orders.insert_one({"status": "created"}, session=session)
+    await orders.insert_one({"status": "queued"}, session=session)
 ```
 
-- `transaction=` replaces the public `session=` argument. Use the transaction with its owning client and consume or close transactional cursors inside the block.
+- Use the session with its owning client and consume or close transactional cursors before the transaction finishes. Without `session=`, an operation is outside the transaction even inside the block.
 - Reads require an effective `ReadPreference("primary")`. Override transaction read cursors if the client default is non-primary.
 - `start_transaction(options=...)` stores options locally but does not apply them to commands.
 - Empty transactions commit/abort locally without sending a transaction command.
-- Exiting the session block is equivalent to `await session.close()`: it aborts any unfinished transaction and sends `endSessions`. Use `await client.end_sessions([session_a, session_b])` to close multiple sessions in one batch. Do not reuse a closed session.
+- Without `start_tx=True`, the session block does not commit automatically. Use `session.start_transaction()` and `await session.commit_transaction()` for manual control. Closing a session aborts any unfinished transaction and sends `endSessions`.
 - There is no automatic transaction retry wrapper. Inspect `OperationFailure.is_transient_transaction_error` and `.is_unknown_commit_result` for application-controlled retries.
-- An unknown commit result retains the transaction number and server pin for explicit commit retry. The cleanup example above does not implement retries.
+- To retry an unknown commit result, use manual control and retry only `commit_transaction()` before closing the session. The automatic context above closes the session even if commit fails.
 
 See [Transactions](docs/transactions.md) before implementing production retry logic.
 

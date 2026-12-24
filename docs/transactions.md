@@ -5,19 +5,17 @@ deployment; a standalone server is not enough. Server-version and command
 restrictions still apply. Use normal discovery and `primary` read preference,
 not a direct connection to a secondary.
 
-## Transaction context manager
+## Transactional session context
 
-`await client.start_session()` sends `startSession` and returns a `Session`.
-`session.start_transaction()` synchronously starts a local transaction and
-returns a `Transaction` handle. Pass `transaction=tx` to every participating
-operation. This replaces the public `session=` argument; operations no longer
-accept a standalone session. Omitting `transaction=` runs the operation outside
-the transaction even inside the block.
+`await client.start_session(start_tx=True)` sends `startSession`, starts a
+transaction locally, and returns a `Session`. Pass `session=session` to every
+participating operation. Omitting `session=` runs an operation outside the
+transaction even inside the block.
 
-The block commits on success and attempts to abort on an exception or task
-cancellation. If abort also fails, the error is attached as a note to the
-original exception. The context neither closes the session nor retries the
-transaction. Consume or close any transactional cursors inside the block.
+The block commits on normal exit and attempts to abort on an exception or
+task cancellation. It closes the session either way and does not retry. If
+cleanup also fails, the error is attached as a note to the original exception.
+Consume or close any transactional cursors inside the block.
 
 ```python
 import asyncio
@@ -32,30 +30,30 @@ async def main() -> None:
     async with client:
         # Provision collections outside the transaction.
         collection = await client.shop.events.create_if_not_exists()
-        async with await client.start_session() as session:
-            async with session.start_transaction() as tx:
-                await collection.insert_one(
-                    {"_id": uuid4().hex, "kind": "created"},
-                    transaction=tx,
-                )
-                await collection.insert_one(
-                    {"_id": uuid4().hex, "kind": "confirmed"},
-                    transaction=tx,
-                )
+        async with await client.start_session(start_tx=True) as session:
+            await collection.insert_one(
+                {"_id": uuid4().hex, "kind": "created"},
+                session=session,
+            )
+            await collection.insert_one(
+                {"_id": uuid4().hex, "kind": "confirmed"},
+                session=session,
+            )
 
 
 asyncio.run(main())
 ```
 
-This example always cleans up and does not retry. To retry an unresolved commit,
-handle the error from exiting the transaction block **inside** the session
-block, before the session is closed. Do not replay the block on a commit error:
-the server may already have committed it.
+The automatic context closes the session even when commit fails. For controlled
+commit retries, use a plain session and handle commit errors **before** leaving
+its context. Do not replay the block on an unresolved commit: the server may
+already have committed it.
 
-For manual control, assign `tx = session.start_transaction()`, pass
-`transaction=tx` to operations, and call `await session.commit_transaction()`
-or `await session.abort_transaction()` yourself. Close sessions before closing
-their client.
+For manual control, call `session.start_transaction()`, pass `session=session`
+to operations, and call `await session.commit_transaction()` or
+`await session.abort_transaction()` yourself. A plain session also works without
+a transaction: commands then include the session ID but no transaction fields.
+Close sessions before closing their client.
 
 ## State and metadata
 
@@ -84,11 +82,13 @@ checks out a pooled connection. Cursor continuations retain their server
 affinity. Commit/abort retain the same transaction number and pinned address
 until the transaction ends.
 
-A transaction belongs to its originating client and its specific transaction
-number. An operation using a foreign or finished handle is rejected rather
-than running outside the transaction or joining a newer one. A session supports
-one active transaction at a time; do not use it concurrently in multiple tasks.
-It can start another transaction after commit or abort.
+A session belongs to its originating client. Operations reject foreign or
+closed sessions and sessions in `COMMITTING`. A cursor created during a
+transaction retains its transaction number and cannot be used outside that
+transaction or in a later one. A cursor created outside a transaction cannot
+join an active transaction. A session supports one active transaction at a time;
+do not use it concurrently in multiple tasks. It can start another transaction
+after commit or abort.
 
 ## Read preference and options
 
@@ -98,14 +98,14 @@ override it for each transactional read:
 ```python
 from typing import Any
 
-from kover import Kover, ReadPreference, Transaction
+from kover import Kover, ReadPreference, Session
 
 
 async def read_in_transaction(
     client: Kover,
-    tx: Transaction,
+    session: Session,
 ) -> list[dict[str, Any]]:
-    async with client.shop.events.find(transaction=tx).read_preference(
+    async with client.shop.events.find(session=session).read_preference(
         ReadPreference(mode="primary")
     ) as cursor:
         return await cursor.to_list()
@@ -133,10 +133,11 @@ again in `COMMITTED` is a no-op.
 - `has_label(name)` tests another label.
 
 On an unknown-commit-result `OperationFailure`, state remains `COMMITTING` and
-the address remains pinned. The transaction context propagates the commit
-failure without aborting. Calling `session.commit_transaction()` again uses
-the same transaction number. The driver does not perform that retry for you.
-Apply an application deadline and retry policy rather than looping indefinitely.
+the address remains pinned until you retry or close the session. In manual
+mode, calling `session.commit_transaction()` again on the open session uses
+the same transaction number. The automatic context propagates the failure and
+closes the session instead. The driver does not retry for you. Apply an
+application deadline and retry policy rather than looping indefinitely.
 
 Other commit `OperationFailure` errors move to `ABORTED` and clear the pin.
 Network errors during commit also propagate; `COMMITTING` can remain active.
@@ -154,8 +155,9 @@ not prove the server received the abort.
 Calling abort again in `ABORTED` is a no-op while the session is open.
 
 - `async with await client.start_session() as session` calls `session.close()`
-  on exit, including when the block raises or is cancelled. If cleanup also
-  fails, the original exception is preserved with a note about the failure.
+  on exit without committing. With `start_tx=True`, normal exit first commits
+  the active transaction started by the flag. If cleanup also fails, the
+  original exception is preserved with a note about the failure.
 - `await session.close()` aborts any unfinished transaction (including one in
   `COMMITTING`), clears the server pin, and sends `endSessions` to signal
   MongoDB to expire the logical session. Close does not commit a transaction

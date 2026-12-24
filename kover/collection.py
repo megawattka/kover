@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from .models.collation import Collation
     from .models.concerns import ReadConcern, WriteConcern
     from .models.operations import Update
-    from .session import Transaction
+    from .session import Session
 
 T_co = TypeVar("T_co", bound=Document, covariant=True)
 
@@ -131,7 +131,7 @@ class Collection:
         max_time_ms: int = 0,
         bypass_document_validation: bool = False,
         comment: str | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> ObjectId:
         """Insert one document into the collection.
 
@@ -144,7 +144,7 @@ class Collection:
             bypass_document_validation : Allows the write to circumvent
                 document validation (default is False).
             comment : A comment to attach to the operation.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The boolean value that indicates document insertion.
@@ -156,7 +156,7 @@ class Collection:
             max_time_ms=max_time_ms,
             bypass_document_validation=bypass_document_validation,
             comment=comment,
-            transaction=transaction,
+            session=session,
         )
         return ids[0]
 
@@ -170,7 +170,7 @@ class Collection:
         max_time_ms: int = 0,
         bypass_document_validation: bool = False,
         comment: str | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> list[ObjectId]:
         """Insert many documents at once into the collection.
 
@@ -183,7 +183,7 @@ class Collection:
             bypass_document_validation : Allows the write to circumvent
                 document validation (default is False).
             comment : A comment to attach to the operation.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The amount of documents that were successfully inserted.
@@ -205,7 +205,7 @@ class Collection:
                 "comment": comment,
             },
         )
-        await self.database.command(command, transaction=transaction)
+        await self.database.command(command, session=session)
         return document_ids
 
     # https://www.mongodb.com/docs/manual/reference/command/update/
@@ -217,7 +217,7 @@ class Collection:
         bypass_document_validation: bool = False,
         comment: str | None = None,
         let: dict[str, Any] | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> int:
         """Update documents in the collection.
 
@@ -232,7 +232,7 @@ class Collection:
                 to circumvent document validation (default is False).
             comment : A comment to attach to the operation.
             let : Variables that can be used in the update expressions.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The number of documents updated.
@@ -252,7 +252,7 @@ class Collection:
 
         request = await self.database.command(
             command,
-            transaction=transaction,
+            session=session,
         )
         return request["nModified"]
 
@@ -265,7 +265,7 @@ class Collection:
         ordered: bool = True,
         write_concern: WriteConcern | None = None,
         max_time_ms: int = 0,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> int:
         """Delete documents from the collection.
 
@@ -278,7 +278,7 @@ class Collection:
             write_concern : The write concern for the operation.
             max_time_ms : The maximum amount of time
                 to allow the operation to run.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The number of documents deleted.
@@ -298,7 +298,7 @@ class Collection:
 
         request = await self.database.command(
             command,
-            transaction=transaction,
+            session=session,
         )
         return request["n"]
 
@@ -320,7 +320,7 @@ class Collection:
         filter_: dict[str, Any] | None,
         cls: None = None,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> dict[str, Any] | None: ...
 
     @overload
@@ -329,7 +329,7 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: type[T_co] = Document,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> T_co | None: ...
 
     # same as .find but has explicit .to_list and limit 1
@@ -338,14 +338,14 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: type[T_co] | None = None,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> T_co | dict[str, Any] | None:
         """Find a single document in the collection matching the filter.
 
         Parameters
             filter_ : The filter criteria for selecting the document.
             cls : The class to deserialize the document into.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The first matching document or None if no document matches.
@@ -355,7 +355,7 @@ class Collection:
             await self.find(
                 filter_=filter_,
                 cls=cls,
-                transaction=transaction,
+                session=session,
             )
             .limit(1)
             .to_list()
@@ -370,7 +370,7 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: None = None,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[dict[str, Any]]: ...
 
     @overload
@@ -379,7 +379,7 @@ class Collection:
         filter_: dict[str, Any] | None,
         cls: type[T_co],
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[T_co]: ...
 
     @overload
@@ -388,7 +388,7 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         *,
         cls: type[T_co],
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[T_co]: ...
 
     def find(
@@ -396,14 +396,14 @@ class Collection:
         filter_: dict[str, Any] | None = None,
         cls: type[T_co] | None = None,
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[T_co] | Cursor[dict[str, Any]]:
         """Find documents in the collection matching the filter.
 
         Parameters
             filter_ : The filter criteria for selecting documents.
             cls : The class to deserialize the documents into.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             A cursor for iterating over the matching documents.
@@ -419,14 +419,14 @@ class Collection:
                 query=query,
                 collection=self,
                 decoder=raw_decoder,
-                transaction=transaction,
+                session=session,
             )
 
         return Cursor(
             query=query,
             collection=self,
             decoder=cls.model_validate,
-            transaction=transaction,
+            session=session,
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/aggregate/
@@ -445,7 +445,7 @@ class Collection:
         comment: str | None = None,
         write_concern: WriteConcern | None = None,
         let: dict[str, Any] | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> Cursor[dict[str, Any]]:
         """Create a cursor for an aggregation pipeline on the collection.
 
@@ -464,7 +464,7 @@ class Collection:
             comment : Comment to attach to the operation.
             write_concern : The write concern for the operation.
             let : Variables for use in the pipeline.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             A cursor for iterating over the aggregation results.
@@ -491,7 +491,7 @@ class Collection:
             query=command,
             collection=self,
             decoder=raw_decoder,
-            transaction=transaction,
+            session=session,
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/distinct/
@@ -504,7 +504,7 @@ class Collection:
         comment: str | None = None,
         read_concern: ReadConcern | None = None,
         hint: str | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> list[object]:
         """Return a list of distinct values for the specified key.
 
@@ -516,7 +516,7 @@ class Collection:
             comment : A comment to attach to the operation.
             read_concern : The read concern for the operation.
             hint : Index to use.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The list of distinct values for the specified key.
@@ -536,7 +536,7 @@ class Collection:
 
         request = await self.database.command(
             command,
-            transaction=transaction,
+            session=session,
         )
         return request["values"]
 
@@ -552,7 +552,7 @@ class Collection:
         comment: str | None = None,
         max_time_ms: int = 0,
         read_concern: ReadConcern | None = None,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> int:
         """Count the number of documents in the collection matching the query.
 
@@ -565,7 +565,7 @@ class Collection:
             comment : A comment to attach to the operation.
             max_time_ms : The maximum time in milliseconds for the operation.
             read_concern : The read concern for the operation.
-            transaction : An optional active transaction.
+            session : An optional logical session.
 
         Returns:
             The number of documents matching the query.
@@ -584,7 +584,7 @@ class Collection:
                 "comment": comment,
             },
         )
-        request = await self.database.command(command, transaction=transaction)
+        request = await self.database.command(command, session=session)
         return request["n"]
 
     # https://www.mongodb.com/docs/manual/reference/command/convertToCapped/
@@ -707,6 +707,7 @@ class Collection:
         """
         if drop_all and indexes is None:
             indexes = "*"
+
         await self.database.command(
             {
                 "dropIndexes": self.name,

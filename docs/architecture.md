@@ -14,7 +14,7 @@ See [connections](connections.md) for configuration,
 
 | Layer | Main components | Responsibility |
 | --- | --- | --- |
-| Public API | `Kover`, `Database`, `Collection`, `Cursor`, `Session`, `Transaction` | User-facing operations, lazy iteration, transaction lifecycle |
+| Public API | `Kover`, `Database`, `Collection`, `Cursor`, `Session` | User-facing operations, lazy iteration, transaction lifecycle |
 | Composition | `bootstrap.make_client`, `bootstrap.from_uri` | Validate configuration, construct dependencies, perform initial selection |
 | Execution | `CommandExecutor`, router, preparation | Resolve a server, copy and prepare commands, apply metadata, execute |
 | Policies | `policies.commands`, `policies.routing` | Classify reads/writes and enforce routing rules |
@@ -118,8 +118,9 @@ against the preceding server message ID.
   connection is being created. A lease has exclusive use of one connection.
 - A `Session` owns logical transaction state and a server pin, not a socket.
   Close it before its client to abort unfinished work and send `endSessions`.
-- A `Transaction` binds an operation or a cursor to one transaction number.
-  The client validates it and passes its session to the executor.
+- Operations explicitly accept `session=`. The client validates the session
+  and passes it to the executor. A transactional cursor also retains the
+  transaction number it was created with and rejects stale use.
 - A `Cursor` owns buffered results and server cursor identity. It is lazy:
   constructing `find()` or `aggregate()` does not issue a command.
 - Cursor operations must not run concurrently on the same cursor. Do not

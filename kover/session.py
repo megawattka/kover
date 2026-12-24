@@ -9,7 +9,6 @@ from elune import Int64
 from ._utils import classrepr
 from .exceptions import InvalidOperationError, OperationFailure
 from .models import TxnState
-from .transaction import Transaction
 
 if TYPE_CHECKING:
     from types import TracebackType
@@ -31,6 +30,7 @@ class Session:
         client: Kover,
         *,
         executor: ICommandExecutor,
+        start_tx: bool = False,
     ) -> None:
         self.document = document
         self.client = client
@@ -41,6 +41,10 @@ class Session:
         self._pinned_server: Address | None = None
         self._closed = False
         self._entered = False
+        self._context_tx_number: Int64 | None = None
+        if start_tx:
+            self.start_transaction()
+            self._context_tx_number = self.tx_number
 
     async def __aenter__(self) -> Self:
         self._ensure_open()
@@ -56,13 +60,28 @@ class Session:
         exc_value: BaseException | None,
         _traceback: TracebackType | None,
     ) -> None:
+        if exc_value is not None:
+            await self._close_after_error(exc_value)
+            return
+
+        try:
+            if (
+                self.in_transaction
+                and self.tx_number == self._context_tx_number
+            ):
+                await self.commit_transaction()
+        except BaseException as exc:
+            await self._close_after_error(exc)
+            raise
+
+        await self.close()
+
+    async def _close_after_error(self, error: BaseException) -> None:
         try:
             await self.close()
         except BaseException as exc:
-            if exc_value is None:
-                raise
-            exc_value.add_note(f"Session close failed: {exc!r}")
-            raise exc_value from exc
+            error.add_note(f"Session close failed: {exc!r}")
+            raise error from exc
 
     @property
     def closed(self) -> bool:
@@ -76,7 +95,7 @@ class Session:
 
     @property
     def lsid(self) -> str:
-        """Transaction id."""
+        """Logical session id."""
         return self.document["id"].hex()
 
     @property
@@ -119,7 +138,7 @@ class Session:
     def start_transaction(
         self,
         options: dict[str, Any] | None = None,
-    ) -> Transaction:
+    ) -> None:
         """Start locally, without checking out a connection.
 
         A session supports one active transaction at a time, but can start
@@ -129,9 +148,6 @@ class Session:
         Args:
             options: Transaction options document reserved for future use.
                 Currently stored locally, not applied to commands.
-
-        Returns:
-            The transaction handle, also usable as an async context manager.
 
         Raises:
             ValueError: if transaction already has been started.
@@ -145,7 +161,6 @@ class Session:
         self._transaction_number = Int64(self._transaction_number + 1)
         self._transaction_options = options
         self._state = TxnState.STARTING
-        return Transaction(self)
 
     async def commit_transaction(
         self,

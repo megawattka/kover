@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, NoReturn, Self, cast
 from elune import Int64
 
 from .exceptions import InvalidOperationError
+from .models.tx_state import TxnState
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from .models.address import Address
     from .models.collation import Collation
     from .models.read_preference import ReadPreference
-    from .session import Transaction
+    from .session import Session
 
 
 class Cursor[T]:
@@ -32,12 +33,17 @@ class Cursor[T]:
         collection: Collection,
         decoder: Callable[[dict[str, Any]], T],
         *,
-        transaction: Transaction | None = None,
+        session: Session | None = None,
     ) -> None:
         self._decoder = decoder
         self._query = query.copy()
         self._collection = collection
-        self._transaction = transaction
+        self._session = session
+        self._tx_number = (
+            session.tx_number
+            if session is not None and session.in_transaction
+            else None
+        )
         self._server_address: Address | None = None
         self._read_preference: ReadPreference | None = None
 
@@ -173,16 +179,36 @@ class Cursor[T]:
         self._read_preference = preference
         return self
 
-    def _ensure_transaction_active(self) -> None:
-        if self._transaction is not None and not self._transaction.active:
-            msg = "Cursor transaction is no longer active"
-            raise InvalidOperationError(msg)
+    def _session_context_error(self) -> str | None:
+        session = self._session
+        if session is None:
+            return None
+
+        if session.closed:
+            return "Session is closed"
+
+        if self._tx_number is not None:
+            if (
+                not session.in_transaction
+                or session.tx_number != self._tx_number
+            ):
+                return "Cursor transaction is no longer active"
+
+        elif session.in_transaction or session.state is TxnState.COMMITTING:
+            return "Cursor was created outside the active transaction"
+
+        return None
+
+    def _ensure_session_context(self) -> None:
+        if (message := self._session_context_error()) is not None:
+            raise InvalidOperationError(message)
 
     async def _command(self, command: dict[str, Any]) -> dict[str, Any]:
+        self._ensure_session_context()
         reply, addr = await self._collection.database.client.command_with_addr(
             command,
             database=self._server_database,
-            transaction=self._transaction,
+            session=self._session,
             server_address=self._server_address,
             read_preference=self._read_preference,
         )
@@ -317,7 +343,7 @@ class Cursor[T]:
 
     async def __anext__(self) -> T:
         self._ensure_single_thread()
-        self._ensure_transaction_active()
+        self._ensure_session_context()
 
         self._reading = True
         try:
@@ -346,7 +372,7 @@ class Cursor[T]:
         """
         self._ensure_single_thread()
 
-        self._ensure_transaction_active()
+        self._ensure_session_context()
         if self._command_response is not None:
             return self._command_response
 
@@ -380,7 +406,7 @@ class Cursor[T]:
         if cursor_id is None or cursor_id == 0:
             return
 
-        if self._transaction is not None and not self._transaction.active:
+        if self._session_context_error() is not None:
             return
 
         await self._command(
@@ -427,7 +453,7 @@ class Cursor[T]:
 
         """
         self._ensure_single_thread()
-        self._ensure_transaction_active()
+        self._ensure_session_context()
         if self._first_cached:
             return cast("T", self._first)
 
