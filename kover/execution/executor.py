@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 class CommandExecutor(ICommandExecutor):
     """Select a server, prepare metadata, and execute one command."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         *,
         selector: IServerSelector,
@@ -47,7 +47,7 @@ class CommandExecutor(ICommandExecutor):
         self._pool_is_current = pool_is_current
         self._timeout = timeout
 
-    async def execute(  # ruff: ignore[too-many-arguments]
+    async def execute(  # ruff: ignore[too-many-parameters]
         self,
         command: dict[str, Any],
         *,

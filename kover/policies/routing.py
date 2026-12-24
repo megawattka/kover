@@ -41,7 +41,7 @@ def effective_read_preference(
     )
 
 
-def apply_rp_metadata(  # ruff: ignore[too-many-arguments]
+def apply_rp_metadata(  # ruff: ignore[too-many-parameters]
     command: dict[str, Any],
     *,
     address: Address,
@@ -78,7 +78,7 @@ def apply_rp_metadata(  # ruff: ignore[too-many-arguments]
     return result, effective
 
 
-async def resolve_address(  # ruff: ignore[too-many-arguments]
+async def resolve_address(  # ruff: ignore[too-many-parameters]
     command: dict[str, Any],
     *,
     selector: IServerSelector,

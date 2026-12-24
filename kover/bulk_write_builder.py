@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class BulkWriteBuilder:
     """Builder for bulk write operations."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         *,
         ordered: bool = True,

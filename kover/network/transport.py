@@ -9,7 +9,7 @@ import ssl
 class Transport:
     """Move opaque bytes over a TCP or TLS socket."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         host: str,
         port: int,

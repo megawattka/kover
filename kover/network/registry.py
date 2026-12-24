@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class PoolRegistry(IPoolProvider):
     """Lazily create and own one connection pool per server address."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         connection_factory: ConnectionFactory,
         *,

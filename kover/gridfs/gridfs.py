@@ -78,7 +78,7 @@ class GridFS:
             metadata=metadata,
         )
 
-    async def put(  # ruff: ignore[too-many-arguments]
+    async def put(  # ruff: ignore[too-many-parameters]
         self,
         data: GridFSPayloadT,
         *,

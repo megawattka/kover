@@ -145,7 +145,7 @@ class GridFSDownloadStream:
     async def _close_after_error(self, error: BaseException) -> None:
         try:
             await self.aclose()
-        except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+        except (Exception, CancelledError) as exc:  # ruff: ignore[catch-exception-or-base-exception]
             error.add_note(f"GridFS download cleanup also failed: {exc!r}")
 
     async def aclose(self) -> None:

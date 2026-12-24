@@ -28,7 +28,7 @@ class ConnectionPool(IServerPool):
     each checked-out connection has one exclusive owner.
     """
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         address: Address,
         connection_factory: ConnectionFactory,
@@ -127,7 +127,7 @@ class ConnectionPool(IServerPool):
             if connection is not None:
                 try:
                     await connection.close()
-                except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[blind-except]
+                except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[catch-exception-or-base-exception]
                     exc.add_note(
                         f"Connection cleanup also failed: {c_exc!r}",
                     )

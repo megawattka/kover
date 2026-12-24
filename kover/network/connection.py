@@ -121,7 +121,7 @@ class Connection:
         except BaseException as exc:
             try:
                 await self.close()
-            except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[blind-except]
+            except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[catch-exception-or-base-exception]
                 exc.add_note(
                     f"Connection cleanup also failed: {c_exc!r}",
                 )

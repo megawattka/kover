@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class ConnectionFactory:
     """Initialize application or dedicated monitoring connections."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         *,
         tls: bool = False,
@@ -133,7 +133,7 @@ class ConnectionFactory:
         except Exception as exc:
             try:
                 await connection.close()
-            except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[blind-except]
+            except (Exception, asyncio.CancelledError) as c_exc:  # ruff: ignore[catch-exception-or-base-exception]
                 exc.add_note(
                     f"Connection cleanup also failed: {c_exc!r}",
                 )

@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from .topology.options import MonitoringMode
 
 
-async def _build_client(  # ruff: ignore[too-many-arguments]
+async def _build_client(  # ruff: ignore[too-many-parameters]
     seeds: list[Address],
     *,
     options: DiscoveryOptions,
@@ -125,7 +125,7 @@ async def _build_client(  # ruff: ignore[too-many-arguments]
     return Kover(executor, write_concern=write_concern)
 
 
-async def make_client(  # ruff: ignore[too-many-arguments]
+async def make_client(  # ruff: ignore[too-many-parameters]
     host: str = "127.0.0.1",
     port: int = 27017,
     *,

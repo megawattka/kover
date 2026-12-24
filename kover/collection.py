@@ -122,7 +122,7 @@ class Collection:
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/insert/
-    async def insert_one(  # ruff: ignore[too-many-arguments]
+    async def insert_one(  # ruff: ignore[too-many-parameters]
         self,
         document: dict[str, Any] | Document,
         /,
@@ -161,7 +161,7 @@ class Collection:
         return ids[0]
 
     # https://www.mongodb.com/docs/manual/reference/command/insert/
-    async def insert_many(  # ruff: ignore[too-many-arguments]
+    async def insert_many(  # ruff: ignore[too-many-parameters]
         self,
         documents: Sequence[dict[str, Any] | Document],
         /,
@@ -209,7 +209,7 @@ class Collection:
         return document_ids
 
     # https://www.mongodb.com/docs/manual/reference/command/update/
-    async def update(  # ruff: ignore[too-many-arguments]
+    async def update(  # ruff: ignore[too-many-parameters]
         self,
         *updates: Update,
         ordered: bool = True,
@@ -257,7 +257,7 @@ class Collection:
         return request["nModified"]
 
     # https://www.mongodb.com/docs/manual/reference/command/delete
-    async def delete(  # ruff: ignore[too-many-arguments]
+    async def delete(  # ruff: ignore[too-many-parameters]
         self,
         *deletes: Delete,
         comment: str | None = None,
@@ -430,7 +430,7 @@ class Collection:
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/aggregate/
-    def aggregate(  # ruff: ignore[too-many-arguments]
+    def aggregate(  # ruff: ignore[too-many-parameters]
         self,
         pipeline: list[dict[str, Any]],
         *,
@@ -495,7 +495,7 @@ class Collection:
         )
 
     # https://www.mongodb.com/docs/manual/reference/command/distinct/
-    async def distinct(  # ruff: ignore[too-many-arguments]
+    async def distinct(  # ruff: ignore[too-many-parameters]
         self,
         key: str,
         query: dict[str, Any] | None = None,
@@ -541,7 +541,7 @@ class Collection:
         return request["values"]
 
     # https://www.mongodb.com/docs/manual/reference/command/count
-    async def count(  # ruff: ignore[too-many-arguments]
+    async def count(  # ruff: ignore[too-many-parameters]
         self,
         query: dict[str, Any] | None = None,
         *,

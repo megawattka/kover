@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..topology.protocols import IServerSelector
 
 
-async def route_command(  # ruff: ignore[too-many-arguments]
+async def route_command(  # ruff: ignore[too-many-parameters]
     command: dict[str, Any],
     *,
     selector: IServerSelector,

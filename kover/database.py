@@ -136,7 +136,7 @@ class Database:
         await self.command(command)
 
     # https://gist.github.com/xandout/61d25df23a77236ab28236650f84ce6b
-    async def create_user(  # ruff: ignore[too-many-arguments]
+    async def create_user(  # ruff: ignore[too-many-parameters]
         self,
         name: str,
         password: str,
@@ -187,7 +187,7 @@ class Database:
         )
         await self.command(command)
 
-    async def users_info(  # ruff: ignore[too-many-arguments]
+    async def users_info(  # ruff: ignore[too-many-parameters]
         self,
         query: str
         | dict[str, Any]
@@ -302,7 +302,7 @@ class Database:
             },
         )
 
-    async def command(  # ruff: ignore[too-many-arguments]
+    async def command(  # ruff: ignore[too-many-parameters]
         self,
         doc: dict[str, Any],
         /,

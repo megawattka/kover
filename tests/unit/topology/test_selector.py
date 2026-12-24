@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from kover.models.read_preference import ReadPreferenceMode
 
 
-def server(  # ruff: ignore[too-many-arguments]
+def server(  # ruff: ignore[too-many-parameters]
     host: str,
     *,
     primary: bool = False,

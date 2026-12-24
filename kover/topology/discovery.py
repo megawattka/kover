@@ -27,7 +27,7 @@ class ServerDiscovery:
 
     _MAX_CONCURRENT_PROBES: ClassVar[int] = 10
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         seeds: Sequence[Address],
         *,

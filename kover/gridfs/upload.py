@@ -29,7 +29,7 @@ _MAX_BATCH_CHUNKS: Final = 64
 class GridFSUploadStream:
     """Write a GridFS file in bounded batches; publish it on close."""
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         files: Collection,
         chunks: Collection,
@@ -204,5 +204,5 @@ class GridFSUploadStream:
     async def _abort_after_error(self, error: BaseException) -> None:
         try:
             await self._abort()
-        except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+        except (Exception, CancelledError) as exc:  # ruff: ignore[catch-exception-or-base-exception]
             error.add_note(f"GridFS upload cleanup also failed: {exc!r}")

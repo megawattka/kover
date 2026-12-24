@@ -93,7 +93,7 @@ class Kover:
         )
         return self
 
-    async def command(  # ruff: ignore[too-many-arguments]
+    async def command(  # ruff: ignore[too-many-parameters]
         self,
         doc: dict[str, Any],
         *,
@@ -120,7 +120,7 @@ class Kover:
         )
         return reply
 
-    async def command_with_addr(  # ruff: ignore[too-many-arguments]
+    async def command_with_addr(  # ruff: ignore[too-many-parameters]
         self,
         doc: dict[str, Any],
         *,
@@ -236,12 +236,12 @@ class Kover:
         for session in pending:
             try:
                 await session.close(end_on_server=False)
-            except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+            except (Exception, CancelledError) as exc:  # ruff: ignore[catch-exception-or-base-exception]
                 errors.append(exc)
 
         try:
             await self.command({"endSessions": [s.document for s in pending]})
-        except (Exception, CancelledError) as exc:  # ruff: ignore[blind-except]
+        except (Exception, CancelledError) as exc:  # ruff: ignore[catch-exception-or-base-exception]
             errors.append(exc)
 
         raise_exceptions(errors)
